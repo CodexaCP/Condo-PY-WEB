@@ -1,8 +1,12 @@
 import { isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, PLATFORM_ID, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, PLATFORM_ID, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { salesWhatsAppUrlFor } from '../../config/sales.config';
 import { gaEvent, trackWhatsAppClick } from '../../core/analytics';
+import { HolidayLightsComponent } from '../../core/holiday/holiday-lights.component';
+import { HolidayPopupComponent } from '../../core/holiday/holiday-popup.component';
+import { HolidaySnowComponent } from '../../core/holiday/holiday-snow.component';
+import { HolidayService } from '../../core/holiday/holiday.service';
 import { LangService } from '../../core/i18n/lang.service';
 import { SITE_URL, SeoService } from '../../core/seo.service';
 import { ExpensesGuideComponent } from '../demo/guide/expenses-guide.component';
@@ -15,7 +19,7 @@ import { LANDING_LANGS, LandingContent, WaSource, buildWhatsAppMessage, landingC
   standalone: true,
   selector: 'app-home-landing',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ExpensesGuideComponent],
+  imports: [RouterLink, ExpensesGuideComponent, HolidayLightsComponent, HolidaySnowComponent, HolidayPopupComponent],
   host: { '(click)': 'trackClick($event)', '(document:click)': 'closeLangMenu($event)' },
   template: `
     <a class="skip" [routerLink]="t.path" fragment="contenido">{{ t.nav.skip }}</a>
@@ -57,10 +61,14 @@ import { LANDING_LANGS, LandingContent, WaSource, buildWhatsAppMessage, landingC
         <a routerLink="/login" class="btn ghost">{{ t.login }}</a>
         <a routerLink="/explorar" class="btn solid">{{ t.tryDemo }}</a>
       </div>
-    </header></div>
+    </header>
+      @if (holiday.active()) { <app-holiday-lights /> }
+    </div>
 
     <main id="contenido" tabindex="-1">
-      <div class="hero-bg"><section class="hero">
+      <div class="hero-bg">
+        @if (holiday.active()) { <app-holiday-snow /> }
+        <section class="hero">
         <div class="hero-txt">
           <p class="badge"><span>{{ t.hero.badge1 }}</span><strong>{{ t.hero.badge2 }}</strong></p>
           <h1>{{ t.hero.h1 }}</h1>
@@ -213,6 +221,11 @@ import { LANDING_LANGS, LandingContent, WaSource, buildWhatsAppMessage, landingC
     @defer (on idle) {
       <app-expenses-guide corner="left" [showDemoLink]="true" />
     }
+    @if (showHolidayPopup) {
+      @defer (on idle) {
+        <app-holiday-popup [lang]="t.lang" [ctaHref]="wa('promo')" [ctaLabel]="waLabel('promo')" />
+      }
+    }
   `,
   styles: [
     `
@@ -258,10 +271,10 @@ import { LANDING_LANGS, LandingContent, WaSource, buildWhatsAppMessage, landingC
       .btn.outw { color: #fff; border-color: #fff; }
       .btn.outw:hover { background: rgba(255, 255, 255, 0.14); }
       .btn.big { padding: 0.85rem 1.5rem; font-size: 1rem; }
-      .hero-bg { background: linear-gradient(100deg, rgba(11, 42, 91, 0.92) 0%, rgba(14, 63, 134, 0.72) 50%, rgba(14, 63, 134, 0.15) 100%), url('/brand/hero-edificio.webp') center right / cover no-repeat; }
+      .hero-bg { background: linear-gradient(100deg, rgba(11, 42, 91, 0.92) 0%, rgba(14, 63, 134, 0.72) 50%, rgba(14, 63, 134, 0.15) 100%), url('/brand/hero-edificio.webp') center right / cover no-repeat; position: relative; }
       .hero-txt { display: flex; flex-direction: column; align-items: flex-start; }
       .hero-txt h1, .hero-txt .lead { color: #fff; }
-      .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 2.5rem; align-items: center; max-width: 1180px; margin: 0 auto; padding: 4.5rem 1.5rem 5rem; }
+      .hero { position: relative; z-index: 1; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 2.5rem; align-items: center; max-width: 1180px; margin: 0 auto; padding: 4.5rem 1.5rem 5rem; }
       .badge { margin: 0 0 1.4rem; padding: 0.7rem 1.4rem 0.9rem; background: #22a447; color: #fff; border-radius: 1rem; text-align: center; line-height: 1; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3); text-transform: uppercase; font-weight: 800; }
       .badge span { display: block; font-size: clamp(1.4rem, 3.4vw, 2.2rem); color: #0b2a5b; letter-spacing: 0.01em; }
       .badge strong { display: block; margin-top: 0.15rem; font-size: clamp(2.6rem, 6.6vw, 4.4rem); letter-spacing: -0.02em; }
@@ -400,10 +413,16 @@ export class HomeComponent {
     else if (href.startsWith('/explorar')) gaEvent('demo_click', { language: this.t.lang });
   }
 
+  readonly holiday = inject(HolidayService);
+  readonly showHolidayPopup: boolean = false;
+
   constructor() {
     const t = this.t;
 
     if (isPlatformBrowser(inject(PLATFORM_ID))) {
+      this.showHolidayPopup = this.holiday.claimPopup();
+      // Si se sale de la portada antes de que el popup aparezca, el asistente no queda esperándolo.
+      inject(DestroyRef).onDestroy(() => this.holiday.popupPending.set(false));
       const chosen = this.lang.chosen();
       if (chosen && chosen !== t.lang && t.lang === 'es') {
         // Quien ya eligió otro idioma y vuelve a la raíz «/» pasa a su versión (el buscador no tiene elección guardada, así que ve la de siempre).

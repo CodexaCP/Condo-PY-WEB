@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { HolidayService } from '../../../core/holiday/holiday.service';
 import { GuidePose } from './guide.script';
 
 // Personaje de bloques (minifigura con los rasgos de la mascota de Expenses); las poses se animan solo con CSS.
@@ -47,6 +48,13 @@ import { GuidePose } from './guide.script';
           <line x1="41" y1="40" x2="36" y2="39" stroke="#111" stroke-width="2.4"/><line x1="79" y1="40" x2="84" y2="39" stroke="#111" stroke-width="2.4"/>
           <path class="mouth" d="M48 51 Q60 61 72 51 Z" fill="#fff" stroke="#7a3b2b" stroke-width="1.8" stroke-linejoin="round"/>
           <path d="M32 31 C29 11 49 2 61 6 C75 1 93 10 88 33 C85 25 79 22 72 24 C66 18 57 22 50 20 C44 24 38 24 32 31 Z" fill="#3a2417"/>
+          @if (holiday.active()) {
+            <svg:g class="santa-hat">
+              <svg:path d="M34 18 C37 -2 58 -14 76 -6 C90 0 99 12 101 25 L92 26 C89 16 85 13 82 18 Z" fill="#d9333f"/>
+              <svg:rect x="30" y="13" width="58" height="11" rx="5.5" fill="#fff" stroke="#dbe6ef" stroke-width="1"/>
+              <svg:circle cx="97" cy="28" r="6.5" fill="#fff" stroke="#dbe6ef" stroke-width="1"/>
+            </svg:g>
+          }
         </g>
       </g>
     </svg>
@@ -127,4 +135,6 @@ export class GuideFigureComponent {
   readonly talking = input(false);
   readonly sitting = input(false);
   readonly bust = input(false);
+  // En temporada navideña lleva gorro (va dentro de la cabeza, así acompaña sus movimientos).
+  readonly holiday = inject(HolidayService);
 }

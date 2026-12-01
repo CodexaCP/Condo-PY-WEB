@@ -3,6 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { LayoutService } from '@/app/layout/service/layout.service';
+import { HolidayLightsComponent } from '../../core/holiday/holiday-lights.component';
+import { HolidayService } from '../../core/holiday/holiday.service';
 import { LANGS, LangService } from '../../core/i18n/lang.service';
 import { LangSwitcherComponent } from '../../core/i18n/lang-switcher.component';
 import { SeoService } from '../../core/seo.service';
@@ -17,7 +19,7 @@ import { ExpensesGuideComponent } from './guide/expenses-guide.component';
   standalone: true,
   selector: 'app-demo-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, LangSwitcherComponent, DemoMenuComponent, ExpensesGuideComponent],
+  imports: [RouterOutlet, RouterLink, LangSwitcherComponent, DemoMenuComponent, ExpensesGuideComponent, HolidayLightsComponent],
   template: `
     <div class="layout-wrapper layout-static" [class.layout-mobile-active]="layout.layoutState().mobileMenuActive">
       <div class="layout-topbar">
@@ -44,6 +46,7 @@ import { ExpensesGuideComponent } from './guide/expenses-guide.component';
           <button type="button" class="layout-topbar-action" (click)="reset()" [title]="t().shell.resetTitle"><i class="pi pi-refresh"></i></button>
           <button type="button" class="layout-topbar-action" routerLink="/login" [title]="t().shell.exit"><i class="pi pi-sign-out"></i></button>
         </div>
+        @if (holiday.active()) { <app-holiday-lights /> }
       </div>
 
       <div class="layout-sidebar"><app-demo-menu /></div>
@@ -193,6 +196,7 @@ export class DemoShell {
   private readonly router = inject(Router);
   private readonly lang = inject(LangService);
   readonly layout = inject(LayoutService);
+  readonly holiday = inject(HolidayService);
 
   // Las tres preguntas del diagnóstico, en el idioma actual.
   readonly questions = computed(() => (['units', 'method', 'pain'] as const).map((key) => ({ key, ...this.t().diagnosis[key] })));

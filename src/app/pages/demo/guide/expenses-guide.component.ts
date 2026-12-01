@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HolidayService } from '../../../core/holiday/holiday.service';
 import { LangService } from '../../../core/i18n/lang.service';
 import { trackAssistant } from '../../../core/analytics';
 import { GuideFigureComponent } from './guide-figure.component';
@@ -106,6 +107,7 @@ export class ExpensesGuideComponent {
 
   private readonly lang = inject(LangService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly holiday = inject(HolidayService);
   readonly tx = computed(() => GUIDE_TX[this.lang.lang()]);
 
   readonly panelOpen = signal(false);
@@ -116,14 +118,23 @@ export class ExpensesGuideComponent {
   question = '';
 
   constructor() {
+    effect(() => this.holiday.guideBusy.set(this.panelOpen() || this.topic() !== null));
+    this.destroyRef.onDestroy(() => this.holiday.guideBusy.set(false));
+
     afterNextRender(() => {
       const timers: ReturnType<typeof setTimeout>[] = [];
       // El globo de invitación sale en cada visita (al segundo de abrir la página) y se queda un rato; si lo cierran, no vuelve.
-      timers.push(setTimeout(() => {
+      // Si está el popup navideño, espera a que se cierre.
+      const invite = () => {
+        if (this.holiday.popupPending()) {
+          timers.push(setTimeout(invite, 500));
+          return;
+        }
         if (this.panelOpen() || this.topic()) return;
         this.teaser.set(true);
         timers.push(setTimeout(() => this.teaser.set(false), 15000));
-      }, 1200));
+      };
+      timers.push(setTimeout(invite, 1200));
 
       let reduced = false;
       try {

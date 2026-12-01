@@ -18,6 +18,8 @@ import { LangSwitcherComponent } from '../../core/i18n/lang-switcher.component';
 import { LOGIN_TX } from './login.i18n';
 import { trackWhatsAppClick } from '../../core/analytics';
 import { SeoService } from '../../core/seo.service';
+import { HolidayLightsComponent } from '../../core/holiday/holiday-lights.component';
+import { HolidayService } from '../../core/holiday/holiday.service';
 
 // Torre isométrica de la ilustración: centro de la base, medios ejes de la base (a horizontal, b = a/2 vertical), alto y pisos.
 interface Tower { cx: number; cy: number; a: number; b: number; h: number; floors: number; }
@@ -25,11 +27,12 @@ interface Tower { cx: number; cy: number; a: number; b: number; h: number; floor
 @Component({
     selector: 'app-login',
     standalone: true,
-    imports: [CheckboxModule, InputTextModule, PasswordModule, FormsModule, RouterModule, MessageModule, AppFloatingConfigurator, LangSwitcherComponent],
+    imports: [CheckboxModule, InputTextModule, PasswordModule, FormsModule, RouterModule, MessageModule, AppFloatingConfigurator, LangSwitcherComponent, HolidayLightsComponent],
     template: `
         <app-floating-configurator />
 
         <div class="lp-root">
+            @if (holiday.active()) { <app-holiday-lights [inside]="true" /> }
             <div class="lp-top-actions">
                 <a class="lp-demo-top" routerLink="/explorar"><i class="pi pi-play-circle"></i> {{ t().demoTop }}</a>
                 <app-lang-switcher />
@@ -459,6 +462,7 @@ export class Login {
     private readonly pushSvc = inject(PushService);
 
     private readonly lang = inject(LangService);
+    readonly holiday = inject(HolidayService);
     readonly t = computed(() => LOGIN_TX[this.lang.lang()]);
     readonly faqs = computed(() => faqsFor(this.lang.lang()));
     readonly whatsappUrl = computed(() => salesWhatsAppUrl(this.lang.lang()));

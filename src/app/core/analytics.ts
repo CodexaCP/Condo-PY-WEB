@@ -17,7 +17,7 @@ export interface WhatsAppClickInfo {
   language?: string;
   // País de la demostración («py» o «ar»). Solo la demostración lo tiene.
   country?: string;
-  // Qué botón de contacto se tocó (en la demostración: demostracion, planes, presupuesto; en la portada: hero, morosidad, expensas, admin, app, promo, general, flotante).
+  // Qué botón de contacto se tocó (en la demostración: demostracion, planes, presupuesto; en la portada: hero, morosidad, expensas, admin, app, promo, general, flotante, navidad).
   contactType?: string;
 }
 
@@ -36,6 +36,11 @@ export function trackWhatsAppClick(info: WhatsAppClickInfo): void {
   if (info.country) params['country'] = info.country;
   if (info.contactType) params['contact_type'] = info.contactType;
   gaEvent('whatsapp_click', params);
+}
+
+// Popup navideño: visto, cerrado sin usarlo o botón de la promoción.
+export function trackHoliday(event: 'xmas_popup_view' | 'xmas_popup_close' | 'xmas_popup_cta', language: string): void {
+  gaEvent(event, { placement: 'landing', language });
 }
 
 // Asistente animado (personaje con preguntas). Solo se envían el tema, el idioma y el lugar: nunca texto escrito por la persona.
