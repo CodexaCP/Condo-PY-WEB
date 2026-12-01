@@ -22,7 +22,7 @@ import { GuideTopic, matchGuideTopic } from './guide.script';
         @if (!panelOpen()) { <span class="eg-badge" aria-hidden="true">1</span> }
       </button>
       @if (teaser() && !panelOpen()) {
-        <div class="eg-teaser" [class.left]="corner() === 'left'">
+        <div class="eg-teaser" [class.left]="corner() === 'left'" [class.holiday]="holiday.active()">
           <span class="eg-teaser-text" (click)="togglePanel()">{{ tx().teaser }}</span>
           <button type="button" class="eg-teaser-x" [attr.aria-label]="tx().close" (click)="teaser.set(false)">×</button>
         </div>
@@ -67,6 +67,8 @@ import { GuideTopic, matchGuideTopic } from './guide.script';
       @keyframes eg-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
       .eg-teaser { position: fixed; bottom: 172px; right: 16px; z-index: 40; max-width: 250px; background: #fff; border: 2px solid #1ab7af; border-radius: 16px; box-shadow: 0 12px 32px rgba(17, 54, 74, 0.25); padding: 12px 30px 12px 14px; font-size: 0.95rem; font-weight: 600; line-height: 1.35; color: #16324a; animation: eg-pop 0.45s ease-out, eg-bob 3s ease-in-out 0.5s infinite; }
       .eg-teaser.left { right: auto; left: 16px; }
+      /* El gorro navideño sobresale por arriba del personaje: el globo sube para no taparlo. */
+      .eg-teaser.holiday { bottom: 208px; }
       .eg-teaser::after { content: ''; position: absolute; bottom: -10px; right: 34px; border: 9px solid transparent; border-bottom: 0; border-top-color: #1ab7af; }
       .eg-teaser.left::after { right: auto; left: 34px; }
       .eg-teaser-text { cursor: pointer; }
@@ -92,6 +94,7 @@ import { GuideTopic, matchGuideTopic } from './guide.script';
       @media (max-width: 640px) {
         .eg-fab { width: 76px; bottom: calc(10px + env(safe-area-inset-bottom)); }
         .eg-teaser { bottom: 136px; max-width: min(250px, calc(100vw - 32px)); }
+        .eg-teaser.holiday { bottom: 166px; }
         .eg-panel { bottom: 130px; }
         .eg-badge { top: 0; right: 2px; }
       }
@@ -107,7 +110,7 @@ export class ExpensesGuideComponent {
 
   private readonly lang = inject(LangService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly holiday = inject(HolidayService);
+  readonly holiday = inject(HolidayService);
   readonly tx = computed(() => GUIDE_TX[this.lang.lang()]);
 
   readonly panelOpen = signal(false);

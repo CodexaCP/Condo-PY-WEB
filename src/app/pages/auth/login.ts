@@ -33,7 +33,7 @@ interface Tower { cx: number; cy: number; a: number; b: number; h: number; floor
 
         <div class="lp-root">
             @if (holiday.active()) { <app-holiday-lights [inside]="true" /> }
-            <div class="lp-top-actions">
+            <div class="lp-top-actions" [class.holiday]="holiday.active()">
                 <a class="lp-demo-top" routerLink="/explorar"><i class="pi pi-play-circle"></i> {{ t().demoTop }}</a>
                 <app-lang-switcher />
                 <button type="button" class="lp-faq-link" (click)="goToFaq()">
@@ -362,6 +362,7 @@ interface Tower { cx: number; cy: number; a: number; b: number; h: number; floor
         .lp-faq-link:hover { background: rgba(19, 133, 182, 0.08); }
         @media (max-width: 860px) {
             .lp-top-actions { position: static; align-self: center; flex-wrap: wrap; justify-content: center; margin: 1rem 0 0; }
+            .lp-top-actions.holiday { margin-top: 2rem; }
         }
         .lp-faq { max-width: 860px; margin: 0 auto; padding: 3.5rem 1.5rem 4rem; }
         .lp-faq h2 {
