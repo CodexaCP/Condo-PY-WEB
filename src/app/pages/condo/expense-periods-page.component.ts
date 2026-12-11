@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Subscription, switchMap, takeWhile, timer } from 'rxjs';
 import { Button } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { MessageService } from 'primeng/api';
@@ -24,6 +24,7 @@ import {
   BuildingExpenseCategory,
   ExpenseSettlementStatus,
   ExpenseSettlementSummary,
+  PeriodIssuanceProgress,
   VoidSettlementResult
 } from '../../api/models';
 import { formatMoney } from '../../core/locale/locale.state';
@@ -222,10 +223,16 @@ import { pluralTerm, term } from '../../core/locale/locale.state';
           <span *ngIf="settlementSummary.rejectedAtUtc" class="trail-item rejected"><span class="pi pi-times-circle"></span> Rechazada: {{ settlementSummary.rejectedAtUtc }}<span *ngIf="settlementSummary.rejectedByUserName"> por {{ settlementSummary.rejectedByUserName }}</span></span>
         </div>
 
+        <div class="issuing-box" *ngIf="settlementSummary.periodStatus === 'Issuing'" role="status" aria-live="polite" style="margin:0.5rem 0;padding:0.75rem 1rem;border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;color:#1e3a8a">
+          <div><span class="pi pi-spin pi-spinner" style="margin-right:0.4rem"></span><strong>Emitiendo facturas: {{ issuance?.issued ?? 0 }} de {{ issuance?.total ?? '…' }}</strong></div>
+          <progress [value]="issuance?.issued ?? 0" [max]="issuance?.total || 1" style="width:100%;margin-top:0.4rem"></progress>
+          <small>Los propietarios verán sus facturas cuando termine. Podés cerrar esta pantalla: la emisión sigue sola. Si se detiene (por ejemplo, timbrado agotado), cargá el timbrado y usá Reanudar emisión.</small>
+        </div>
+
         <div class="settlement-actions">
           <p-button type="button" [label]="settlementSummary.isCalculated ? 'Recalcular' : 'Calcular liquidación'" icon="pi pi-calculator" [loading]="isCalculatingSettlement" [disabled]="settlementPeriod.status !== 'Draft'" (onClick)="calculateSettlement()"></p-button>
           <p-button *ngIf="canApproveRole" type="button" label="Aprobar" icon="pi pi-check" severity="info" [loading]="isApprovingSettlement" [disabled]="!canApproveSettlement()" (onClick)="approveSettlement()"></p-button>
-          <p-button *ngIf="canPublishRole" type="button" label="Publicar comprobantes" icon="pi pi-send" severity="contrast" [loading]="isPublishingSettlement" [disabled]="!canPublishSettlement()" (onClick)="publishSettlement()"></p-button>
+          <p-button *ngIf="canPublishRole" type="button" [label]="settlementSummary.periodStatus === 'Issuing' ? 'Reanudar emisión' : 'Publicar facturas'" icon="pi pi-send" severity="contrast" [loading]="isPublishingSettlement" [disabled]="!canPublishSettlement()" (onClick)="publishSettlement()"></p-button>
           <p-button *ngIf="canPublishRole" type="button" label="Rechazar" icon="pi pi-times" severity="danger" [outlined]="!showRejectSettlementForm" [disabled]="!canRejectSettlement()" (onClick)="toggleRejectSettlementForm()"></p-button>
           <a *ngIf="settlementSummary.isCalculated" [href]="getSettlementPdfUrl()" target="_blank" style="display:contents">
             <p-button type="button" label="PDF" icon="pi pi-file-pdf" severity="secondary" [text]="true"></p-button>
@@ -615,6 +622,9 @@ export class ExpensePeriodsPageComponent implements OnInit {
   isApplyingSettlement = false;
   isApprovingSettlement = false;
   isPublishingSettlement = false;
+  // Avance de la emision de facturas (solo mientras el periodo esta en Issuing).
+  issuance: PeriodIssuanceProgress | null = null;
+  private issuanceWatch: Subscription | null = null;
   isRejectingSettlement = false;
   isApplyingLateFees = false;
   isVoidingSettlement = false;
@@ -761,6 +771,7 @@ export class ExpensePeriodsPageComponent implements OnInit {
         next: (summary) => {
           this.settlementSummary = summary;
           this.isCalculatingSettlement = false;
+          this.watchIssuance(summary);
           this.cdr.markForCheck();
         },
         error: (error) => {
@@ -943,13 +954,19 @@ export class ExpensePeriodsPageComponent implements OnInit {
         next: (summary) => {
           this.settlementSummary = summary;
           this.syncPeriodStatus(summary.expensePeriodId, summary.periodStatus);
-          this.msg.add({ severity: 'success', summary: 'Éxito', detail: `Comprobantes publicados para ${summary.expensePeriodName}.`, life: 4000 });
+          this.msg.add({
+            severity: 'success', summary: 'Éxito', life: 4000,
+            detail: summary.periodStatus === 'Issuing'
+              ? `Emitiendo las facturas de ${summary.expensePeriodName}…`
+              : `Facturas emitidas y publicadas para ${summary.expensePeriodName}.`
+          });
+          this.watchIssuance(summary);
           this.isPublishingSettlement = false;
           this.loadAlerts();
           this.cdr.markForCheck();
         },
         error: (error) => {
-          this.msg.add({ severity: 'error', summary: 'Error', detail: extractApiErrorMessage(error, 'No se pudieron publicar los comprobantes.'), life: 5000 });
+          this.msg.add({ severity: 'error', summary: 'Error', detail: extractApiErrorMessage(error, 'No se pudieron publicar las facturas.'), life: 5000 });
           this.isPublishingSettlement = false;
           this.cdr.markForCheck();
         }
@@ -1029,11 +1046,11 @@ export class ExpensePeriodsPageComponent implements OnInit {
   }
 
   statusLabel(status: ExpensePeriodStatus): string {
-    return status === 'Draft' ? 'Borrador' : status === 'Closed' ? 'Cerrado' : 'Publicado';
+    return status === 'Draft' ? 'Borrador' : status === 'Closed' ? 'Cerrado' : status === 'Issuing' ? 'Emitiendo' : 'Publicado';
   }
 
   statusSeverity(status: ExpensePeriodStatus): 'success' | 'warn' | 'info' {
-    return status === 'Published' ? 'success' : status === 'Closed' ? 'info' : 'warn';
+    return status === 'Published' ? 'success' : status === 'Closed' || status === 'Issuing' ? 'info' : 'warn';
   }
 
   settlementStatusLabel(status: ExpenseSettlementStatus | null, isCalculated: boolean): string {
@@ -1116,7 +1133,8 @@ export class ExpensePeriodsPageComponent implements OnInit {
   canRejectSettlement(): boolean {
     return !!this.settlementSummary &&
       this.settlementSummary.status === 'Approved' &&
-      this.settlementSummary.periodStatus !== 'Published';
+      this.settlementSummary.periodStatus !== 'Published' &&
+      this.settlementSummary.periodStatus !== 'Issuing';
   }
 
   canApplyLateFees(): boolean {
@@ -1248,6 +1266,38 @@ export class ExpensePeriodsPageComponent implements OnInit {
       concept: period ? `Recargo por mora ${period.name}` : 'Recargo por mora',
       notes: ''
     };
+  }
+
+  // Mientras el periodo se esta publicando, consulta el avance cada pocos segundos y, al terminar, recarga la liquidacion.
+  private watchIssuance(summary: ExpenseSettlementSummary): void {
+    this.issuanceWatch?.unsubscribe();
+    this.issuanceWatch = null;
+    if (summary.periodStatus !== 'Issuing') {
+      this.issuance = null;
+      return;
+    }
+
+    const periodId = summary.expensePeriodId;
+    this.issuanceWatch = timer(0, 3000).pipe(
+      switchMap(() => this.periodsApi.getIssuanceProgress(periodId)),
+      takeWhile((progress) => !progress.completed, true),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: (progress) => {
+        this.issuance = progress;
+        if (progress.completed) {
+          this.syncPeriodStatus(periodId, progress.status);
+          this.periodsApi.getSettlement(periodId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((fresh) => {
+            if (this.settlementPeriod?.id === periodId) this.settlementSummary = fresh;
+            this.issuance = null;
+            this.loadAlerts();
+            this.cdr.markForCheck();
+          });
+        }
+        this.cdr.markForCheck();
+      },
+      error: () => this.cdr.markForCheck()
+    });
   }
 
   private syncPeriodStatus(expensePeriodId: string, status: ExpensePeriodStatus): void {

@@ -26,7 +26,7 @@ const STATUS_SEV: Record<InvoiceStatus, 'warn' | 'success' | 'danger'> = { Draft
 const LIQUIDATION_LABEL: Record<string, string> = {
   Draft: 'Borrador', Calculated: 'Calculada', Approved: 'Aprobada', Applied: 'Aplicada', Published: 'Publicada'
 };
-const PERIOD_LABEL: Record<string, string> = { Draft: 'Borrador', Closed: 'Cerrado', Published: 'Publicado' };
+const PERIOD_LABEL: Record<string, string> = { Draft: 'Borrador', Closed: 'Cerrado', Published: 'Publicado', Issuing: 'Emitiendo' };
 const OWNER_PAYMENT_LABEL: Record<string, string> = {
   Pending: 'Pendiente', UnderReview: 'En revisión', Approved: 'Aprobado', Rejected: 'Rechazado'
 };
@@ -48,7 +48,7 @@ interface TimelineStep {
         <div class="app-page-head">
           <div>
             <h1>Facturas</h1>
-            <p>Consulta y trazabilidad: factura, cliente, comprobante, liquidación y pago asociados.</p>
+            <p>Consulta y trazabilidad: factura, cliente, liquidación y pago asociados.</p>
           </div>
         </div>
         <p-button
@@ -245,7 +245,7 @@ interface TimelineStep {
         </a>
       </div>
 
-      <!-- Línea de tiempo: liquidación → comprobante → pago → factura -->
+      <!-- Línea de tiempo: liquidación → factura (→ pago, si ya se pagó) -->
       <h4 class="drawer-title">Trazabilidad</h4>
       <ol class="timeline">
         <li *ngFor="let step of timeline" [class.done]="step.state === 'done'" [class.void]="step.state === 'void'">
@@ -278,12 +278,12 @@ interface TimelineStep {
           <small *ngIf="detail.seriesNumeroTimbrado">Timbrado {{ detail.seriesNumeroTimbrado }} · {{ detail.seriesEstablecimiento }}-{{ detail.seriesPuntoExpedicion }}</small>
         </div>
         <div class="info-card">
-          <h5>Comprobante</h5>
+          <h5>Periodo facturado</h5>
           <p>{{ periodLabel(detail) }} · Unidad {{ detail.unitCode }}</p>
           <small>Liquidado {{ formatCurrency(detail.comprobanteTotal) }}</small>
           <small>Vencimiento {{ fmtDate(detail.periodDueDate) }}</small>
         </div>
-        <div class="info-card">
+        <div class="info-card" *ngIf="detail.paymentId">
           <h5>Pago</h5>
           <p class="mono">{{ detail.ownerPaymentReference || detail.paymentReference }}</p>
           <small>{{ fmtDate(detail.paymentDate) }} · {{ formatCurrency(detail.paymentAmount) }}</small>
@@ -609,7 +609,7 @@ Queda registrado en la auditoría y no se puede repetir. ¿Continuar?`;
     return result;
   }
 
-  // Liquidación → Comprobante → Pago → Factura
+  // Liquidación → Factura (emitida al publicar) → Pago (solo en facturas de pagos anteriores)
   get timeline(): TimelineStep[] {
     const r = this.detail;
     if (!r) return [];
@@ -631,18 +631,9 @@ Queda registrado en la auditoría y no se puede repetir. ¿Continuar?`;
       },
       {
         icon: 'pi-file',
-        title: `Comprobante ${this.periodLabel(r)} · Unidad ${r.unitCode}`,
+        title: `Periodo ${this.periodLabel(r)} · Unidad ${r.unitCode}`,
         state: 'done',
         lines: [`Liquidado ${this.formatCurrency(r.comprobanteTotal)}`, `Vence ${this.fmtDate(r.periodDueDate)}`]
-      },
-      {
-        icon: 'pi-wallet',
-        title: `Pago ${r.ownerPaymentReference || r.paymentReference}`,
-        state: paymentDone ? 'done' : 'pending',
-        lines: [
-          `${this.fmtDate(r.paymentDate)} · ${this.formatCurrency(r.paymentAmount)}`,
-          ...(r.ownerPaymentStatus ? [`${this.ownerPaymentLabel(r.ownerPaymentStatus)}${r.ownerPaymentResolvedAtUtc ? ' el ' + this.fmtDate(r.ownerPaymentResolvedAtUtc) : ''}${r.ownerPaymentReviewedBy ? ' por ' + r.ownerPaymentReviewedBy : ''}`] : [])
-        ]
       },
       {
         icon: 'pi-receipt',
@@ -653,7 +644,16 @@ Queda registrado en la auditoría y no se puede repetir. ¿Continuar?`;
           ...(r.fechaEmisionUtc ? [`Emitida ${this.fmtDate(r.fechaEmisionUtc)}`] : [`Creada ${this.fmtDate(r.createdAtUtc)}`]),
           ...(r.status === 'Voided' ? [`Anulada ${this.fmtDate(r.fechaAnulacionUtc)}`] : [])
         ]
-      }
+      },
+      ...(!r.paymentId ? [] : [<TimelineStep>{
+        icon: 'pi-wallet',
+        title: `Pago ${r.ownerPaymentReference || r.paymentReference}`,
+        state: paymentDone ? 'done' : 'pending',
+        lines: [
+          `${this.fmtDate(r.paymentDate)} · ${this.formatCurrency(r.paymentAmount)}`,
+          ...(r.ownerPaymentStatus ? [`${this.ownerPaymentLabel(r.ownerPaymentStatus)}${r.ownerPaymentResolvedAtUtc ? ' el ' + this.fmtDate(r.ownerPaymentResolvedAtUtc) : ''}${r.ownerPaymentReviewedBy ? ' por ' + r.ownerPaymentReviewedBy : ''}`] : [])
+        ]
+      }])
     ];
   }
 
