@@ -1054,7 +1054,7 @@ export class OwnerPaymentDetailPageComponent implements OnInit {
 
   // Suma de las facturas que cuentan (las anuladas no).
   invoicesTotal(): number {
-    return this.paymentInvoices.filter(x => x.status !== 'Voided').reduce((sum, x) => sum + x.montoTotal, 0);
+    return this.paymentInvoices.filter(x => x.status !== 'Voided' && x.status !== 'Reverted').reduce((sum, x) => sum + x.montoTotal, 0);
   }
 
   filteredInvoices(): InvoiceLedgerRow[] {
@@ -1122,7 +1122,7 @@ export class OwnerPaymentDetailPageComponent implements OnInit {
   }
 
   invoiceStatusLabel(status: string): string {
-    return status === 'Issued' ? 'Emitida' : status === 'Voided' ? 'Anulada' : 'Borrador';
+    return status === 'Issued' ? 'Emitida' : status === 'Voided' ? 'Anulada' : status === 'Reverted' ? 'Anulada por reversión' : 'Borrador';
   }
 
   invoicePdfUrl(id: string): string {

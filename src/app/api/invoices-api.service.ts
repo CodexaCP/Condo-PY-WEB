@@ -30,10 +30,6 @@ export class InvoicesApiService {
     return this.http.get<Invoice>(`${API_BASE_URL}/invoices/${id}`);
   }
 
-  createDraft(paymentId: string): Observable<Invoice> {
-    return this.http.post<Invoice>(`${API_BASE_URL}/invoices/draft`, { paymentId });
-  }
-
   // Prepara un borrador de factura por unidad a partir de un pago de propietario aprobado.
   emit(id: string, invoiceSeriesId: string): Observable<Invoice> {
     return this.http.post<Invoice>(`${API_BASE_URL}/invoices/${id}/emit`, { invoiceSeriesId });

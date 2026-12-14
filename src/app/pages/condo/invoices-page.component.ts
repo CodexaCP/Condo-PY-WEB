@@ -21,8 +21,12 @@ import {
 } from '../../api/models';
 import { formatMoney } from '../../core/locale/locale.state';
 
-const STATUS_LABEL: Record<InvoiceStatus, string> = { Draft: 'Borrador', Issued: 'Emitida', Voided: 'Anulada' };
-const STATUS_SEV: Record<InvoiceStatus, 'warn' | 'success' | 'danger'> = { Draft: 'warn', Issued: 'success', Voided: 'danger' };
+const STATUS_LABEL: Record<InvoiceStatus, string> = {
+  Draft: 'Borrador', Issued: 'Emitida', Voided: 'Anulada', Reverted: 'Anulada por reversión'
+};
+const STATUS_SEV: Record<InvoiceStatus, 'warn' | 'success' | 'danger'> = {
+  Draft: 'warn', Issued: 'success', Voided: 'danger', Reverted: 'warn'
+};
 const LIQUIDATION_LABEL: Record<string, string> = {
   Draft: 'Borrador', Calculated: 'Calculada', Approved: 'Aprobada', Applied: 'Aplicada', Published: 'Publicada'
 };
@@ -79,6 +83,11 @@ interface TimelineStep {
           <strong>{{ ledger.summary.voidedCount }}</strong>
           <small>{{ formatCurrency(ledger.summary.voidedAmount) }}</small>
         </div>
+        <div class="kpi kpi-warn" *ngIf="(ledger.summary.reversedCount ?? 0) > 0">
+          <span class="kpi-label">Anuladas por reversión</span>
+          <strong>{{ ledger.summary.reversedCount }}</strong>
+          <small>{{ formatCurrency(ledger.summary.reversedAmount ?? 0) }}</small>
+        </div>
       </div>
 
       <!-- Filtros -->
@@ -112,6 +121,7 @@ interface TimelineStep {
             <option value="Issued">Emitida</option>
             <option value="Draft">Borrador</option>
             <option value="Voided">Anulada</option>
+            <option value="Reverted">Anulada por reversión</option>
           </select>
         </div>
         <div class="field-block">
@@ -291,8 +301,8 @@ interface TimelineStep {
         </div>
       </div>
 
-      <div class="void-box" *ngIf="detail.status === 'Voided'">
-        <strong>Factura anulada</strong>
+      <div class="void-box" *ngIf="detail.status === 'Voided' || detail.status === 'Reverted'">
+        <strong>{{ detail.status === 'Reverted' ? 'Factura anulada por reversión' : 'Factura anulada' }}</strong>
         <span>{{ fmtDate(detail.fechaAnulacionUtc) }} — {{ detail.motivoAnulacion || 'Sin motivo registrado' }}</span>
       </div>
 
@@ -616,7 +626,7 @@ Queda registrado en la auditoría y no se puede repetir. ¿Continuar?`;
 
     const liquidationDone = r.liquidationStatus === 'Applied' || r.periodStatus === 'Published' || !!r.liquidationPublishedAtUtc;
     const paymentDone = r.ownerPaymentStatus ? r.ownerPaymentStatus === 'Approved' : true;
-    const invoiceState: TimelineStep['state'] = r.status === 'Issued' ? 'done' : r.status === 'Voided' ? 'void' : 'pending';
+    const invoiceState: TimelineStep['state'] = r.status === 'Issued' ? 'done' : (r.status === 'Voided' || r.status === 'Reverted') ? 'void' : 'pending';
 
     return [
       {
@@ -642,7 +652,7 @@ Queda registrado en la auditoría y no se puede repetir. ¿Continuar?`;
         lines: [
           this.statusLabel(r.status),
           ...(r.fechaEmisionUtc ? [`Emitida ${this.fmtDate(r.fechaEmisionUtc)}`] : [`Creada ${this.fmtDate(r.createdAtUtc)}`]),
-          ...(r.status === 'Voided' ? [`Anulada ${this.fmtDate(r.fechaAnulacionUtc)}`] : [])
+          ...((r.status === 'Voided' || r.status === 'Reverted') ? [`${r.status === 'Reverted' ? 'Anulada por reversión' : 'Anulada'} ${this.fmtDate(r.fechaAnulacionUtc)}`] : [])
         ]
       },
       ...(!r.paymentId ? [] : [<TimelineStep>{

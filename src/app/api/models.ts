@@ -1041,7 +1041,8 @@ export interface CreatePaymentRequest {
   allocations: AllocationRequest[];
 }
 
-export type InvoiceStatus = 'Draft' | 'Issued' | 'Voided';
+// Reverted = anulada por reversion (periodo despublicado sin pagos): su numero se puede volver a usar. Una factura nunca se elimina.
+export type InvoiceStatus = 'Draft' | 'Issued' | 'Voided' | 'Reverted';
 export type InvoiceSeriesDocumentType = 'Invoice' | 'CreditNote';
 
 export interface InvoiceSeries {
@@ -1326,9 +1327,11 @@ export interface InvoiceLedgerSummary {
   draftCount: number;
   issuedCount: number;
   voidedCount: number;
+  reversedCount?: number;
   draftAmount: number;
   issuedAmount: number;
   voidedAmount: number;
+  reversedAmount?: number;
 }
 
 export interface InvoiceLedger {
