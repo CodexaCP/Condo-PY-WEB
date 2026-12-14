@@ -44,8 +44,7 @@ interface ConnectionForm {
 }
 
 // Pagos online del Centro de configuración: las conexiones de la empresa con el comercio del proveedor (Bancard Tpago o vPOS) y los
-// edificios a los que sirve cada una. La empresa es la titular del comercio, así que la configuran el SuperAdmin y el Administrador de toda la
-// empresa; el resto ve el estado. Las claves secretas se guardan cifradas y son de solo escritura: se ve cuándo se cargaron y cómo terminan
+// edificios a los que sirve cada una. Es una integración que maneja solo el SuperAdmin: ningún otro rol ve esta sección. Las claves secretas se guardan cifradas y son de solo escritura: se ve cuándo se cargaron y cómo terminan
 // (••••1234), nunca su valor. Esta etapa NO cobra: deja la conexión cargada, asignada y lista para cuando se habilite el cobro.
 @Component({
   standalone: true,

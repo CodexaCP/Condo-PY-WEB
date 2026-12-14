@@ -130,7 +130,9 @@ const STATUS_SEVERITIES: Record<ConfigSectionStatus, 'success' | 'warn' | 'info'
             <app-config-notices-section *ngSwitchCase="'documents'" [buildingId]="o.buildingId"></app-config-notices-section>
             <app-config-taxes-section *ngSwitchCase="'taxes'" [buildingId]="o.buildingId"></app-config-taxes-section>
             <app-config-suppliers-section *ngSwitchCase="'suppliers'" [companyId]="companyId"></app-config-suppliers-section>
-            <app-config-payments-section *ngSwitchCase="'payments'" [companyId]="companyId" [buildingId]="o.buildingId"></app-config-payments-section>
+            <ng-container *ngSwitchCase="'payments'">
+              <app-config-payments-section *ngIf="hasSection(o, 'payments')" [companyId]="companyId" [buildingId]="o.buildingId"></app-config-payments-section>
+            </ng-container>
             <ng-container *ngSwitchCase="auditKey">
               <app-config-audit-section *ngIf="o.canViewAudit" [buildingId]="o.buildingId" [sections]="o.sections"></app-config-audit-section>
             </ng-container>
@@ -201,6 +203,9 @@ export class BuildingConfigPageComponent {
   percent(o: BuildingConfigOverview): number {
     return o.requiredCount > 0 ? Math.round((o.readyCount / o.requiredCount) * 100) : 0;
   }
+
+  // La API ya omite las secciones que el rol no puede ver: una sección ausente no se monta aunque llegue por la URL.
+  hasSection(o: BuildingConfigOverview, key: string): boolean { return o.sections.some(s => s.key === key); }
 
   // Qué hace el botón de una sección: llevar a la ficha o a la pantalla de Finanzas, o abrir su editor dentro del Centro.
   action(s: ConfigSection): { kind: 'link'; link: string[]; queryParams: Record<string, string> } | { kind: 'panel' } | null {
