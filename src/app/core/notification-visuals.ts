@@ -33,6 +33,7 @@ const VISUALS: Record<string, NotificationVisual> = {
   LateFeeApplied:           { icon: 'pi-percentage',       color: TONE.bad },
   // Facturas y notas de crédito
   InvoiceIssued:            { icon: 'pi-file',             color: TONE.info },
+  InvoiceVoided:            { icon: 'pi-file-excel',       color: TONE.warn },
   CreditNoteApproved:       { icon: 'pi-receipt',          color: TONE.ok },
   // Liquidación de expensas
   ExpensePeriodPublished:   { icon: 'pi-receipt',          color: TONE.brand },
