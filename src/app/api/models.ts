@@ -359,7 +359,18 @@ export interface DashboardSummary {
   totalReversedPayments: number;
 }
 
-export type ExpensePeriodStatus = 'Draft' | 'Closed' | 'Published';
+// Issuing = publicacion en curso: se estan emitiendo las facturas de las unidades; los propietarios todavia no ven el periodo.
+export type ExpensePeriodStatus = 'Draft' | 'Closed' | 'Published' | 'Issuing';
+
+// Avance de la emision de facturas al publicar un periodo ("Emitiendo X de N").
+export interface PeriodIssuanceProgress {
+  expensePeriodId: string;
+  status: ExpensePeriodStatus;
+  total: number;
+  issued: number;
+  pending: number;
+  completed: boolean;
+}
 export type ExpenseSettlementStatus = 'Draft' | 'Calculated' | 'Approved' | 'Applied' | 'Rejected';
 export type ExpenseChargeType = 'Ordinary' | 'ReserveFund' | 'Extraordinary' | 'Individual' | 'Adjustment';
 
@@ -1030,7 +1041,8 @@ export interface CreatePaymentRequest {
   allocations: AllocationRequest[];
 }
 
-export type InvoiceStatus = 'Draft' | 'Issued' | 'Voided';
+// Reverted = anulada por reversion (periodo despublicado sin pagos): su numero se puede volver a usar. Una factura nunca se elimina.
+export type InvoiceStatus = 'Draft' | 'Issued' | 'Voided' | 'Reverted';
 export type InvoiceSeriesDocumentType = 'Invoice' | 'CreditNote';
 
 export interface InvoiceSeries {
@@ -1113,7 +1125,8 @@ export interface Invoice {
   buildingName: string;
   unitId: string;
   unitCode: string;
-  paymentId: string;
+  // null en las facturas emitidas al publicar la liquidacion (no nacen de un pago).
+  paymentId: string | null;
   invoiceSeriesId: string | null;
   seriesRazonSocial: string | null;
   seriesRuc: string | null;
@@ -1298,7 +1311,7 @@ export interface InvoiceLedgerRow {
   liquidationPublishedAtUtc: string | null;
   liquidationPublishedBy: string | null;
 
-  paymentId: string;
+  paymentId: string | null;
   paymentReference: string;
   paymentDate: string;
   paymentAmount: number;
@@ -1314,9 +1327,11 @@ export interface InvoiceLedgerSummary {
   draftCount: number;
   issuedCount: number;
   voidedCount: number;
+  reversedCount?: number;
   draftAmount: number;
   issuedAmount: number;
   voidedAmount: number;
+  reversedAmount?: number;
 }
 
 export interface InvoiceLedger {

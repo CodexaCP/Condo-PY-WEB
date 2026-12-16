@@ -21,12 +21,16 @@ import {
 } from '../../api/models';
 import { formatMoney } from '../../core/locale/locale.state';
 
-const STATUS_LABEL: Record<InvoiceStatus, string> = { Draft: 'Borrador', Issued: 'Emitida', Voided: 'Anulada' };
-const STATUS_SEV: Record<InvoiceStatus, 'warn' | 'success' | 'danger'> = { Draft: 'warn', Issued: 'success', Voided: 'danger' };
+const STATUS_LABEL: Record<InvoiceStatus, string> = {
+  Draft: 'Borrador', Issued: 'Emitida', Voided: 'Anulada', Reverted: 'Anulada por reversión'
+};
+const STATUS_SEV: Record<InvoiceStatus, 'warn' | 'success' | 'danger'> = {
+  Draft: 'warn', Issued: 'success', Voided: 'danger', Reverted: 'warn'
+};
 const LIQUIDATION_LABEL: Record<string, string> = {
   Draft: 'Borrador', Calculated: 'Calculada', Approved: 'Aprobada', Applied: 'Aplicada', Published: 'Publicada'
 };
-const PERIOD_LABEL: Record<string, string> = { Draft: 'Borrador', Closed: 'Cerrado', Published: 'Publicado' };
+const PERIOD_LABEL: Record<string, string> = { Draft: 'Borrador', Closed: 'Cerrado', Published: 'Publicado', Issuing: 'Emitiendo' };
 const OWNER_PAYMENT_LABEL: Record<string, string> = {
   Pending: 'Pendiente', UnderReview: 'En revisión', Approved: 'Aprobado', Rejected: 'Rechazado'
 };
@@ -48,7 +52,7 @@ interface TimelineStep {
         <div class="app-page-head">
           <div>
             <h1>Facturas</h1>
-            <p>Consulta y trazabilidad: factura, cliente, comprobante, liquidación y pago asociados.</p>
+            <p>Consulta y trazabilidad: factura, cliente, liquidación y pago asociados.</p>
           </div>
         </div>
         <p-button
@@ -78,6 +82,11 @@ interface TimelineStep {
           <span class="kpi-label">Anuladas</span>
           <strong>{{ ledger.summary.voidedCount }}</strong>
           <small>{{ formatCurrency(ledger.summary.voidedAmount) }}</small>
+        </div>
+        <div class="kpi kpi-warn" *ngIf="(ledger.summary.reversedCount ?? 0) > 0">
+          <span class="kpi-label">Anuladas por reversión</span>
+          <strong>{{ ledger.summary.reversedCount }}</strong>
+          <small>{{ formatCurrency(ledger.summary.reversedAmount ?? 0) }}</small>
         </div>
       </div>
 
@@ -112,6 +121,7 @@ interface TimelineStep {
             <option value="Issued">Emitida</option>
             <option value="Draft">Borrador</option>
             <option value="Voided">Anulada</option>
+            <option value="Reverted">Anulada por reversión</option>
           </select>
         </div>
         <div class="field-block">
@@ -245,7 +255,7 @@ interface TimelineStep {
         </a>
       </div>
 
-      <!-- Línea de tiempo: liquidación → comprobante → pago → factura -->
+      <!-- Línea de tiempo: liquidación → factura (→ pago, si ya se pagó) -->
       <h4 class="drawer-title">Trazabilidad</h4>
       <ol class="timeline">
         <li *ngFor="let step of timeline" [class.done]="step.state === 'done'" [class.void]="step.state === 'void'">
@@ -278,12 +288,12 @@ interface TimelineStep {
           <small *ngIf="detail.seriesNumeroTimbrado">Timbrado {{ detail.seriesNumeroTimbrado }} · {{ detail.seriesEstablecimiento }}-{{ detail.seriesPuntoExpedicion }}</small>
         </div>
         <div class="info-card">
-          <h5>Comprobante</h5>
+          <h5>Periodo facturado</h5>
           <p>{{ periodLabel(detail) }} · Unidad {{ detail.unitCode }}</p>
           <small>Liquidado {{ formatCurrency(detail.comprobanteTotal) }}</small>
           <small>Vencimiento {{ fmtDate(detail.periodDueDate) }}</small>
         </div>
-        <div class="info-card">
+        <div class="info-card" *ngIf="detail.paymentId">
           <h5>Pago</h5>
           <p class="mono">{{ detail.ownerPaymentReference || detail.paymentReference }}</p>
           <small>{{ fmtDate(detail.paymentDate) }} · {{ formatCurrency(detail.paymentAmount) }}</small>
@@ -291,8 +301,8 @@ interface TimelineStep {
         </div>
       </div>
 
-      <div class="void-box" *ngIf="detail.status === 'Voided'">
-        <strong>Factura anulada</strong>
+      <div class="void-box" *ngIf="detail.status === 'Voided' || detail.status === 'Reverted'">
+        <strong>{{ detail.status === 'Reverted' ? 'Factura anulada por reversión' : 'Factura anulada' }}</strong>
         <span>{{ fmtDate(detail.fechaAnulacionUtc) }} — {{ detail.motivoAnulacion || 'Sin motivo registrado' }}</span>
       </div>
 
@@ -609,14 +619,14 @@ Queda registrado en la auditoría y no se puede repetir. ¿Continuar?`;
     return result;
   }
 
-  // Liquidación → Comprobante → Pago → Factura
+  // Liquidación → Factura (emitida al publicar) → Pago (solo en facturas de pagos anteriores)
   get timeline(): TimelineStep[] {
     const r = this.detail;
     if (!r) return [];
 
     const liquidationDone = r.liquidationStatus === 'Applied' || r.periodStatus === 'Published' || !!r.liquidationPublishedAtUtc;
     const paymentDone = r.ownerPaymentStatus ? r.ownerPaymentStatus === 'Approved' : true;
-    const invoiceState: TimelineStep['state'] = r.status === 'Issued' ? 'done' : r.status === 'Voided' ? 'void' : 'pending';
+    const invoiceState: TimelineStep['state'] = r.status === 'Issued' ? 'done' : (r.status === 'Voided' || r.status === 'Reverted') ? 'void' : 'pending';
 
     return [
       {
@@ -631,18 +641,9 @@ Queda registrado en la auditoría y no se puede repetir. ¿Continuar?`;
       },
       {
         icon: 'pi-file',
-        title: `Comprobante ${this.periodLabel(r)} · Unidad ${r.unitCode}`,
+        title: `Periodo ${this.periodLabel(r)} · Unidad ${r.unitCode}`,
         state: 'done',
         lines: [`Liquidado ${this.formatCurrency(r.comprobanteTotal)}`, `Vence ${this.fmtDate(r.periodDueDate)}`]
-      },
-      {
-        icon: 'pi-wallet',
-        title: `Pago ${r.ownerPaymentReference || r.paymentReference}`,
-        state: paymentDone ? 'done' : 'pending',
-        lines: [
-          `${this.fmtDate(r.paymentDate)} · ${this.formatCurrency(r.paymentAmount)}`,
-          ...(r.ownerPaymentStatus ? [`${this.ownerPaymentLabel(r.ownerPaymentStatus)}${r.ownerPaymentResolvedAtUtc ? ' el ' + this.fmtDate(r.ownerPaymentResolvedAtUtc) : ''}${r.ownerPaymentReviewedBy ? ' por ' + r.ownerPaymentReviewedBy : ''}`] : [])
-        ]
       },
       {
         icon: 'pi-receipt',
@@ -651,9 +652,18 @@ Queda registrado en la auditoría y no se puede repetir. ¿Continuar?`;
         lines: [
           this.statusLabel(r.status),
           ...(r.fechaEmisionUtc ? [`Emitida ${this.fmtDate(r.fechaEmisionUtc)}`] : [`Creada ${this.fmtDate(r.createdAtUtc)}`]),
-          ...(r.status === 'Voided' ? [`Anulada ${this.fmtDate(r.fechaAnulacionUtc)}`] : [])
+          ...((r.status === 'Voided' || r.status === 'Reverted') ? [`${r.status === 'Reverted' ? 'Anulada por reversión' : 'Anulada'} ${this.fmtDate(r.fechaAnulacionUtc)}`] : [])
         ]
-      }
+      },
+      ...(!r.paymentId ? [] : [<TimelineStep>{
+        icon: 'pi-wallet',
+        title: `Pago ${r.ownerPaymentReference || r.paymentReference}`,
+        state: paymentDone ? 'done' : 'pending',
+        lines: [
+          `${this.fmtDate(r.paymentDate)} · ${this.formatCurrency(r.paymentAmount)}`,
+          ...(r.ownerPaymentStatus ? [`${this.ownerPaymentLabel(r.ownerPaymentStatus)}${r.ownerPaymentResolvedAtUtc ? ' el ' + this.fmtDate(r.ownerPaymentResolvedAtUtc) : ''}${r.ownerPaymentReviewedBy ? ' por ' + r.ownerPaymentReviewedBy : ''}`] : [])
+        ]
+      }])
     ];
   }
 

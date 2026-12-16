@@ -1,0 +1,1 @@
+2026-11-30 | Presupuesto vs. real con semáforo | WEB: finance-budget-vs-actual-page.component.ts, finance-budget-alerts.component.ts, app.routes.ts, app.menu.ts · BACK: FinanceBudgetCalculator.cs, FinanceBudgetController.cs, FinanceReportService.cs, FinanceControllerBase.cs, BuildingConfigPoliciesController.cs (budget-alerts), ConfigSections.cs, FinanceExcelExporter.cs

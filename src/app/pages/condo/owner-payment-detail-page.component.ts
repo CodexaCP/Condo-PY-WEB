@@ -142,22 +142,12 @@ const STATUS_SEVERITY: Record<string, 'warn' | 'info' | 'success' | 'danger' | '
         <!-- Facturación: una factura por unidad con todo lo aplicado (capital + mora). El borrador se
              genera solo al aprobar el pago; este botón queda como respaldo manual para el caso raro de
              que falte alguno (p.ej. un edificio fuera del alcance del usuario que aprobó). -->
-        <div class="form-section action-section" *ngIf="payment.status === 'Approved' && canInvoice">
+        <div class="form-section action-section" *ngIf="payment.status === 'Approved' && canInvoice && paymentInvoices.length > 0">
           <h3>Facturación</h3>
           <p class="action-hint">
-            Las facturas (una por comprobante: unidad y período) se preparan automáticamente al aprobar el pago.
-            Desde aquí las emitís y, si hace falta, las anulás. Para consultar todas las facturas, entrá a Facturación → Facturas.
+            Las facturas ahora se emiten solas al publicar la liquidación; pagar ya no genera facturas. Acá ves las de pagos anteriores a ese cambio.
+            Para consultar todas las facturas, entrá a Facturación → Facturas.
           </p>
-          <div class="action-buttons" *ngIf="paymentInvoices.length === 0">
-            <p-button
-              label="Generar facturas"
-              icon="pi pi-file-edit"
-              severity="success"
-              (onClick)="createInvoiceDrafts()"
-              [loading]="creatingInvoices">
-            </p-button>
-          </div>
-
           <div class="pay-invoices" *ngIf="paymentInvoices.length > 0">
             <!-- Resumen y filtros: con muchas facturas la lista se acota y se busca, en vez de recorrerla entera. -->
             <div class="inv-summary">
@@ -812,7 +802,6 @@ export class OwnerPaymentDetailPageComponent implements OnInit {
   showRejectForm  = false;
   showReverseForm = false;
   reverseReason   = '';
-  creatingInvoices = false;
   paymentInvoices: InvoiceLedgerRow[] = [];
   allSeries: InvoiceSeries[] = [];
   emitSeriesByInvoice: Record<string, string> = {};
@@ -1065,7 +1054,7 @@ export class OwnerPaymentDetailPageComponent implements OnInit {
 
   // Suma de las facturas que cuentan (las anuladas no).
   invoicesTotal(): number {
-    return this.paymentInvoices.filter(x => x.status !== 'Voided').reduce((sum, x) => sum + x.montoTotal, 0);
+    return this.paymentInvoices.filter(x => x.status !== 'Voided' && x.status !== 'Reverted').reduce((sum, x) => sum + x.montoTotal, 0);
   }
 
   filteredInvoices(): InvoiceLedgerRow[] {
@@ -1133,7 +1122,7 @@ export class OwnerPaymentDetailPageComponent implements OnInit {
   }
 
   invoiceStatusLabel(status: string): string {
-    return status === 'Issued' ? 'Emitida' : status === 'Voided' ? 'Anulada' : 'Borrador';
+    return status === 'Issued' ? 'Emitida' : status === 'Voided' ? 'Anulada' : status === 'Reverted' ? 'Anulada por reversión' : 'Borrador';
   }
 
   invoicePdfUrl(id: string): string {
@@ -1146,31 +1135,6 @@ export class OwnerPaymentDetailPageComponent implements OnInit {
 
   formatGs(value: number): string {
     return formatMoney(value ?? 0);
-  }
-
-  createInvoiceDrafts(): void {
-    if (!this.payment) return;
-    this.creatingInvoices = true;
-    this.actionError = '';
-    this.invoicesApi.createDraftsFromOwnerPayment(this.payment.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: drafts => {
-          this.creatingInvoices = false;
-          this.msgSvc.add({
-            severity: 'success',
-            summary: 'Facturas preparadas',
-            detail: drafts.length === 1 ? 'Se creó 1 borrador de factura.' : `Se crearon ${drafts.length} borradores de factura (uno por unidad).`
-          });
-          this.loadPaymentInvoices();
-          this.cdr.markForCheck();
-        },
-        error: err => {
-          this.creatingInvoices = false;
-          this.actionError = extractApiErrorMessage(err, 'No se pudieron preparar las facturas.');
-          this.cdr.markForCheck();
-        }
-      });
   }
 
   statusLabel(status: string): string { return STATUS_LABELS[status] ?? status; }

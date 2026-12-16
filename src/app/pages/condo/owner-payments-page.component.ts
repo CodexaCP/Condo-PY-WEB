@@ -84,7 +84,7 @@ const FILTERS: { label: string; value: string }[] = [
       <form class="panel-box" *ngIf="tab === 'web' && showRegister" (ngSubmit)="submitRegister()">
         <div class="panel-box-title"><span class="pi pi-wallet"></span> Registrar pago de un propietario</div>
         <p class="panel-hint">
-          Para el propietario que no usa la app. Se cobra el comprobante completo, del más antiguo al más nuevo,
+          Para el propietario que no usa la app. Se cobra la factura completa, del más antiguo al más nuevo,
           igual que un pago aprobado desde la app: genera la referencia PAY-, el borrador de factura y avisa al propietario.
         </p>
 
@@ -104,24 +104,24 @@ const FILTERS: { label: string; value: string }[] = [
           </div>
         </div>
 
-        <p class="app-state" *ngIf="previewLoading">Cargando comprobantes pendientes…</p>
+        <p class="app-state" *ngIf="previewLoading">Cargando facturas pendientes…</p>
 
         <ng-container *ngIf="preview && !previewLoading">
           <p-message *ngIf="preview.pendingOwnerPayments.length" severity="warn"
             [text]="'El propietario tiene un pago enviado desde la app sin resolver (' + preview.pendingOwnerPayments[0].reference + '). Apruébelo o recházalo en la pestaña “Hechos por el propietario” antes de registrar otro.'">
           </p-message>
           <p-message *ngIf="!preview.comprobantes.length" severity="info"
-            text="Este propietario no tiene comprobantes pendientes de pago (solo se cobran periodos publicados)."></p-message>
+            text="Este propietario no tiene facturas pendientes de pago (solo se cobran periodos publicados)."></p-message>
 
           <!-- 2. Hasta qué comprobante -->
           <div class="field-block" *ngIf="preview.comprobantes.length">
-            <span>2. ¿Hasta qué comprobante cubre el pago? <em>*</em></span>
+            <span>2. ¿Hasta qué factura cubre el pago? <em>*</em></span>
             <p class="panel-hint" *ngIf="preview.availableCredit > 0">
               Saldo a favor del propietario: <strong>{{ formatCurrency(preview.availableCredit) }}</strong>. Se descuenta solo, si hace falta.
             </p>
             <div class="comp-table">
               <div class="comp-row comp-head">
-                <span></span><span>Comprobante</span><span class="right">Total</span><span class="right">Acumulado</span><span class="right">Monto a recibir</span>
+                <span></span><span>Factura</span><span class="right">Total</span><span class="right">Acumulado</span><span class="right">Monto a recibir</span>
               </div>
               <div class="comp-block" *ngFor="let c of preview.comprobantes; let i = index">
                 <label class="comp-row" [class.selected]="selectedIndex === i" [class.disabled]="!optionEnabled(i)">
@@ -171,7 +171,7 @@ const FILTERS: { label: string; value: string }[] = [
           <div class="summary-box" *ngIf="selectedIndex >= 0">
             Se registrará el cobro de <strong>{{ formatCurrency(registerAmount) }}</strong> de
             <strong>{{ preview.ownerFullName }}</strong>, cubriendo {{ selectedIndex + 1 }}
-            {{ selectedIndex === 0 ? 'comprobante' : 'comprobantes' }} (el pago no se puede editar; si hay un error se revierte y se vuelve a registrar).
+            {{ selectedIndex === 0 ? 'factura' : 'facturas' }} (el pago no se puede editar; si hay un error se revierte y se vuelve a registrar).
           </div>
 
           <div class="form-actions">
@@ -539,14 +539,14 @@ export class OwnerPaymentsPageComponent implements OnInit {
       next: preview => {
         this.preview = preview;
         this.previewLoading = false;
-        // Por defecto, el comprobante más antiguo (lo más común: se cobra el mes).
+        // Por defecto, la factura más antigua (lo más común: se cobra el mes).
         this.selectedIndex = preview.comprobantes.length && this.optionEnabled(0, preview) ? 0 : -1;
         this.cdr.markForCheck();
       },
       error: error => {
         this.previewLoading = false;
         this.selectedOwner = null;
-        this.msg.add({ severity: 'error', summary: 'Error', detail: extractApiErrorMessage(error, 'No se pudieron cargar los comprobantes del propietario.'), life: 5000 });
+        this.msg.add({ severity: 'error', summary: 'Error', detail: extractApiErrorMessage(error, 'No se pudieron cargar las facturas del propietario.'), life: 5000 });
         this.cdr.markForCheck();
       }
     });

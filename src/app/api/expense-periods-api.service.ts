@@ -14,6 +14,7 @@ import {
   ExpensePeriodReconciliation,
   ExpenseSettlementChargePreview,
   ExpenseSettlementSummary,
+  PeriodIssuanceProgress,
   RejectSettlementRequest,
   VoidSettlementResult
 } from './models';
@@ -78,6 +79,11 @@ export class ExpensePeriodsApiService {
 
   publish(id: string): Observable<ExpenseSettlementSummary> {
     return this.http.post<ExpenseSettlementSummary>(`${API_BASE_URL}/expense-periods/${id}/publish`, {});
+  }
+
+  // Avance de la emision de facturas de un periodo que se esta publicando.
+  getIssuanceProgress(id: string): Observable<PeriodIssuanceProgress> {
+    return this.http.get<PeriodIssuanceProgress>(`${API_BASE_URL}/expense-periods/${id}/issuance-progress`);
   }
 
   rejectSettlement(id: string, request: RejectSettlementRequest): Observable<ExpenseSettlementSummary> {
