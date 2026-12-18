@@ -94,6 +94,7 @@ export function assistantTopics(): AssistantTopic[] {
                 'Administrador de empresa: administra la empresa y sus usuarios, y publica las liquidaciones.',
                 'Operador: carga gastos y calcula. En votaciones solo carga votos.',
                 'Encargado: aprueba las liquidaciones y gestiona su edificio.',
+                `Los datos de edificios, condominios y ${unidades.toLowerCase()} solo los cambia el equipo de Expenses.`,
                 `${propietarios} y ${residentes.toLowerCase()} usan la app del celular.`
             ]
         ),
@@ -147,25 +148,24 @@ export function assistantTopics(): AssistantTopic[] {
         t(buildings, 'building-create', '¿Cómo creo un edificio?', ['cre edific', 'nuev edific', 'alta edific'], ['Las altas de edificios las hace el equipo de Expenses.'], { roles: PLATFORM }),
         t(
             buildings,
-            'building-edit',
-            '¿Cómo completo los datos de un edificio?',
-            ['dato edific', 'editar edific', 'ubicacion', 'emergenc', 'edific'],
-            [`Entrá en ${inmuebles} → Edificios y abrí el edificio.`, 'Completá identificación, ubicación, contacto y responsables de emergencia.', 'Guardá los cambios.'],
-            { roles: ['CompanyAdmin', 'BuildingManager'], route: '/buildings' }
+            'building-view',
+            '¿Dónde veo los datos de un edificio?',
+            ['donde veo edific', 'veo edific', 'ver edific', 'ubicacion', 'emergenc', 'edific'],
+            [`Entrá en ${inmuebles} → Edificios y tocá el nombre del edificio: ves su ficha en modo consulta.`, 'Si hay algo para corregir, lo hace el equipo de Expenses: pedilo a soporte.'],
+            { route: '/buildings' }
         ),
-        t(buildings, 'building-logo', '¿Cómo cargo el logo del edificio?', ['logo'], ['Abrí el edificio desde Edificios y andá a la sección «Logo».', 'Elegí una imagen PNG, JPG o WebP de hasta 10 MB y guardá.'], {
-            roles: ['CompanyAdmin', 'BuildingManager'],
-            route: '/buildings'
-        }),
-        t(buildings, 'building-docs', '¿Cómo adjunto el reglamento o la personería?', ['reglamento', 'personeria'], ['Abrí el edificio desde Edificios.', 'En «Personería jurídica y reglamento» adjuntá el documento y guardá.'], {
-            roles: ['CompanyAdmin', 'BuildingManager'],
-            route: '/buildings'
-        }),
+        t(
+            buildings,
+            'building-edit',
+            '¿Cómo cambio los datos de un edificio?',
+            ['cambi dato edific', 'dato edific', 'edit edific', 'cambi edific', 'modific edific', 'complet edific'],
+            ['Los datos del edificio los carga y modifica el equipo de Expenses.'],
+            { roles: PLATFORM }
+        ),
+        t(buildings, 'building-logo', '¿Cómo cargo el logo del edificio?', ['adjunt logo', 'carg logo', 'logo'], ['El logo del edificio lo carga el equipo de Expenses.'], { roles: PLATFORM }),
+        t(buildings, 'building-docs', '¿Cómo adjunto el reglamento o la personería?', ['adjunt reglamento', 'adjunt personeria', 'reglamento', 'personeria'], ['El reglamento y la personería los carga el equipo de Expenses.'], { roles: PLATFORM }),
         t(buildings, 'condominium', '¿Cómo agrupo edificios en un condominio?', ['condomini', 'agrup edific'], ['Los condominios los crea y modifica el equipo de Expenses.'], { roles: PLATFORM }),
-        t(buildings, 'building-disable', '¿Cómo desactivo un edificio?', ['desactiv edific', 'baja edific'], ['Abrí el edificio desde Edificios.', 'Destildá «Edificio activo» y guardá.'], {
-            roles: ['CompanyAdmin', 'BuildingManager'],
-            route: '/buildings'
-        }),
+        t(buildings, 'building-disable', '¿Cómo desactivo un edificio?', ['desactiv edific', 'baja edific'], ['Los edificios los desactiva el equipo de Expenses.'], { roles: PLATFORM }),
         t(
             buildings,
             'building-config',
@@ -184,15 +184,19 @@ export function assistantTopics(): AssistantTopic[] {
         t(
             units,
             'unit-edit',
-            `¿Cómo busco o edito una ${unidad}?`,
-            ['edit unidad', 'busc unidad', 'desactiv unidad', 'unidad', 'coeficiente'],
-            [`Entrá en ${inmuebles} → ${unidades}.`, 'Filtrá por edificio o escribí el código en «Buscar».', 'Tocá el código para editar. Para darla de baja destildá «Unidad activa» y guardá.'],
-            { roles: FIELD, route: '/units' }
+            `¿Cómo edito o doy de baja una ${unidad}?`,
+            ['edit unidad', 'baja unidad', 'desactiv unidad', 'modific unidad', 'cambi unidad', 'edit coeficiente', 'cambi coeficiente', 'modific coeficiente'],
+            [`Los cambios en las ${unidades.toLowerCase()} los hace el equipo de Expenses.`],
+            { roles: PLATFORM }
         ),
-        t(units, 'unit-view', `¿Dónde veo las ${unidades.toLowerCase()}?`, ['veo unidad', 'ver unidad', 'unidad', 'coeficiente'], [`Entrá en ${inmuebles} → ${unidades}. Podés buscar y filtrar por edificio y estado.`], {
-            roles: ADMIN,
-            route: '/units'
-        }),
+        t(
+            units,
+            'unit-view',
+            `¿Dónde veo las ${unidades.toLowerCase()}?`,
+            ['donde veo unidad', 'veo unidad', 'ver unidad', 'busc unidad', 'unidad', 'coeficiente'],
+            [`Entrá en ${inmuebles} → ${unidades}.`, 'Filtrá por edificio o escribí el código en «Buscar».', 'Tocá el código para ver la ficha.'],
+            { route: '/units' }
+        ),
 
         // Personas
         t(

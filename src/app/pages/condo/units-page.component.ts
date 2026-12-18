@@ -170,7 +170,7 @@ interface UnitFilters {
           <span>Estado</span>
         </div>
         <div class="app-row" [ngClass]="gridClass" *ngFor="let u of page.items; trackBy: trackUnit">
-          <button class="row-link" (click)="goToEdit(u.id)" [disabled]="!canEdit">{{ u.code }}</button>
+          <button class="row-link" (click)="goToEdit(u.id)">{{ u.code }}</button>
           <span class="building-col" *ngIf="!filters.buildingId">{{ u.buildingName }}</span>
           <span class="floor-col">{{ u.floor }}</span>
           <span class="coef-col">{{ u.coefficient | number:'1.2-6' }}</span>
@@ -265,10 +265,7 @@ export class UnitsPageComponent implements OnInit {
   pageError = '';
 
   get isSuperAdmin(): boolean { return this.auth.hasRole('SuperAdmin'); }
-  get canEdit(): boolean { return !this.auth.hasRole('CompanyAdmin'); }
-  get canCreateUnit(): boolean {
-    return this.canEdit && !this.auth.hasRole('BuildingManager') && !this.auth.hasRole('CompanyOperator');
-  }
+  get canCreateUnit(): boolean { return this.isSuperAdmin; }
 
   get hasFilters(): boolean {
     return !!(this.filters.search || this.filters.buildingId || this.filters.floor || this.filters.status);

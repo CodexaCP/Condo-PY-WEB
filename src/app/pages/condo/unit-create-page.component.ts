@@ -30,15 +30,19 @@ import { pluralTerm, term } from '../../core/locale/locale.state';
           <i class="pi pi-arrow-left"></i>
         </button>
         <div>
-          <h1>{{ isEditing ? 'Editar unidad' : 'Nueva unidad' }}</h1>
-          <p>{{ isEditing ? ('Editando: ' + editingCode) : 'Complete los datos para registrar una nueva unidad o local.' }}</p>
+          <h1>{{ readOnly ? 'Datos de la unidad' : isEditing ? 'Editar unidad' : 'Nueva unidad' }}</h1>
+          <p>{{ readOnly ? editingCode : isEditing ? ('Editando: ' + editingCode) : 'Complete los datos para registrar una nueva unidad o local.' }}</p>
         </div>
       </div>
 
       <p-message *ngIf="loadError" severity="error" [text]="loadError"></p-message>
       <div *ngIf="loading" class="app-state">Cargando datos...</div>
 
+      <p-message *ngIf="readOnly" severity="info" text="Solo el equipo de Expenses puede modificar las unidades. Si hay algo para corregir, pedilo a soporte."></p-message>
+
       <form class="create-form" (ngSubmit)="save()" *ngIf="!loading && !loadError">
+
+        <fieldset class="ro-fields" [disabled]="readOnly">
 
         <!-- ══ EDIFICIO ══════════════════════════════════════════════ -->
         <section class="form-section">
@@ -58,7 +62,7 @@ import { pluralTerm, term } from '../../core/locale/locale.state';
             <div class="building-card"
                  *ngFor="let b of buildings"
                  [class.selected]="form.buildingId === b.id"
-                 (click)="selectBuilding(b.id)">
+                 (click)="!readOnly && selectBuilding(b.id)">
               <div class="building-card-icon">
                 <i class="pi pi-building"></i>
               </div>
@@ -141,6 +145,8 @@ import { pluralTerm, term } from '../../core/locale/locale.state';
           </div>
         </section>
 
+        </fieldset>
+
         <!-- ══ MORA (SuperAdmin y Administrador de empresa, al editar) ═══ -->
         <section class="form-section" *ngIf="isEditing && canExempt">
           <h2 class="section-title">Mora</h2>
@@ -166,10 +172,10 @@ import { pluralTerm, term } from '../../core/locale/locale.state';
         <section class="form-actions">
           <div class="form-actions-left"></div>
           <div class="form-actions-right">
-            <p-button type="button" label="Cancelar" [text]="true" [rounded]="true"
+            <p-button type="button" [label]="readOnly ? 'Volver' : 'Cancelar'" [text]="true" [rounded]="true"
                       severity="secondary" (onClick)="cancel()">
             </p-button>
-            <p-button type="submit" [label]="isEditing ? 'Guardar cambios' : 'Crear unidad'"
+            <p-button type="submit" *ngIf="!readOnly" [label]="isEditing ? 'Guardar cambios' : 'Crear unidad'"
                       [text]="true" [rounded]="true" [loading]="isSaving"
                       icon="pi pi-check">
             </p-button>
@@ -194,6 +200,8 @@ import { pluralTerm, term } from '../../core/locale/locale.state';
     /* ── FORM ── */
     .create-form { display:flex; flex-direction:column; gap:2.5rem; }
     .form-section { display:flex; flex-direction:column; gap:1.25rem; }
+    /* Solo lectura: el fieldset deshabilita los campos sin alterar el diseño del formulario. */
+    .ro-fields { display: contents; }
     .section-title {
       font-size:0.88rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em;
       color:var(--brand-muted); margin:0 0 0.1rem; padding-bottom:0.5rem;
@@ -311,6 +319,8 @@ export class UnitCreatePageComponent implements OnInit {
   lateFeeExemptReason: string | null = null;
 
   get isSuperAdmin(): boolean { return this.auth.hasRole('SuperAdmin'); }
+  // Las unidades solo las crea y modifica el equipo de Expenses: el resto las ve en modo consulta.
+  get readOnly(): boolean { return !this.isSuperAdmin; }
   // Exonerar de mora: lo mismo que permite el backend (SuperAdmin y Administrador de empresa).
   get canExempt(): boolean { return this.auth.hasRole('SuperAdmin', 'CompanyAdmin'); }
 
@@ -368,6 +378,7 @@ export class UnitCreatePageComponent implements OnInit {
   }
 
   save(): void {
+    if (this.readOnly) return;
     const code  = this.form.code.trim().toUpperCase();
     const floor = this.form.floor.trim();
 

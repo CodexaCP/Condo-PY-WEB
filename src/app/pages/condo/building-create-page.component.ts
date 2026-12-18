@@ -141,7 +141,7 @@ interface BankAccountForm {
           <i class="pi pi-arrow-left"></i>
         </button>
         <div>
-          <h1>{{ isEditing ? 'Editar edificio' : 'Nuevo edificio' }}</h1>
+          <h1>{{ readOnly ? 'Datos del edificio' : isEditing ? 'Editar edificio' : 'Nuevo edificio' }}</h1>
           <p>{{ isEditing ? editingName : 'Complete los datos para registrar un nuevo edificio.' }}</p>
         </div>
       </div>
@@ -152,7 +152,7 @@ interface BankAccountForm {
       <ng-template #phoneTpl let-m="model" let-n="name" let-err="error">
         <div class="phone-row">
           <p-select [options]="prefixOptions" [(ngModel)]="m.prefix" [name]="n + 'Prefix'"
-                    optionLabel="label" optionValue="value" placeholder="País" styleClass="phone-prefix-select">
+                    optionLabel="label" optionValue="value" placeholder="País" styleClass="phone-prefix-select" [disabled]="readOnly">
             <ng-template pTemplate="selectedItem" let-item>
               <span *ngIf="item">{{ item.flag }} {{ item.value }}</span>
             </ng-template>
@@ -166,6 +166,8 @@ interface BankAccountForm {
         <small class="field-error" *ngIf="err">{{ err }}</small>
       </ng-template>
 
+      <p-message *ngIf="readOnly" severity="info" text="Solo el equipo de Expenses puede modificar los datos del edificio. Si hay algo para corregir, pedilo a soporte."></p-message>
+
       <form class="create-form" (ngSubmit)="save()" *ngIf="!loading && !loadError">
 
         <nav class="tabs" role="tablist">
@@ -175,6 +177,8 @@ interface BankAccountForm {
             <i [class]="t.icon"></i> <span>{{ t.label }}</span>
           </button>
         </nav>
+
+        <fieldset class="ro-fields" [disabled]="readOnly">
 
         <!-- ═══════════════ DATOS GENERALES ═══════════════ -->
         <ng-container *ngIf="activeTab === 'general'">
@@ -186,7 +190,7 @@ interface BankAccountForm {
               <label for="company">Empresa <span class="required">*</span></label>
               <p-select id="company" [options]="companyOptions" [(ngModel)]="form.companyId" name="companyId"
                         optionLabel="label" optionValue="value" placeholder="Seleccionar empresa..."
-                        styleClass="full-select" (onChange)="onCompanyChange()">
+                        styleClass="full-select" (onChange)="onCompanyChange()" [disabled]="readOnly">
               </p-select>
             </div>
             <div class="field" *ngIf="isSuperAdmin && isEditing && editingCompanyName">
@@ -195,20 +199,12 @@ interface BankAccountForm {
               <small class="field-hint">La empresa no puede cambiarse tras la creación.</small>
             </div>
 
-            <!-- Condominio bloqueado: admin asignado a un condominio específico -->
-            <div class="field" *ngIf="condominiumLocked">
-              <label>Condominio</label>
-              <div class="readonly-badge">{{ lockedCondominiumName }}</div>
-              <small class="field-hint">Tu cuenta está asignada a este condominio.</small>
-            </div>
-
-            <!-- Condominio: selector (SA o admin de empresa sin condominio fijo) -->
-            <div class="field" *ngIf="!condominiumLocked">
+            <div class="field">
               <label for="condominium">Condominio <span class="optional">(opcional)</span></label>
               <p-select id="condominium" [options]="filteredCondominiumOptions" [(ngModel)]="form.condominiumId"
                         name="condominiumId" optionLabel="label" optionValue="value"
-                        placeholder="Sin condominio" [showClear]="true" styleClass="full-select"
-                        [disabled]="isSuperAdmin && !isEditing && !form.companyId">
+                        placeholder="Sin condominio" [showClear]="!readOnly" styleClass="full-select"
+                        [disabled]="readOnly || (isSuperAdmin && !isEditing && !form.companyId)">
               </p-select>
               <small class="field-hint" *ngIf="isSuperAdmin && !isEditing && !form.companyId">
                 Seleccione primero una empresa para ver sus condominios.
@@ -236,13 +232,13 @@ interface BankAccountForm {
                 <label for="propertyType">Tipo de inmueble <span class="optional">(opcional)</span></label>
                 <p-select id="propertyType" [options]="propertyTypeOptions" [(ngModel)]="form.propertyType"
                           name="propertyType" optionLabel="label" optionValue="value" placeholder="Seleccionar..."
-                          [showClear]="true" styleClass="full-select">
+                          [showClear]="!readOnly" styleClass="full-select" [disabled]="readOnly">
                 </p-select>
               </div>
               <div class="field checkbox-field" *ngIf="isEditing">
                 <label>Estado</label>
                 <label class="checkbox-label">
-                  <input type="checkbox" [(ngModel)]="form.isActive" name="isActive" [disabled]="isBuildingManager" />
+                  <input type="checkbox" [(ngModel)]="form.isActive" name="isActive" />
                   <span>Edificio activo</span>
                 </label>
               </div>
@@ -337,7 +333,7 @@ interface BankAccountForm {
                 <label>Teléfono de contacto</label>
                 <div class="phone-row">
                   <p-select [options]="prefixOptions" [(ngModel)]="form.phonePrefix" name="phonePrefix"
-                            optionLabel="label" optionValue="value" placeholder="País" styleClass="phone-prefix-select">
+                            optionLabel="label" optionValue="value" placeholder="País" styleClass="phone-prefix-select" [disabled]="readOnly">
                     <ng-template pTemplate="selectedItem" let-item>
                       <span *ngIf="item">{{ item.flag }} {{ item.value }}</span>
                     </ng-template>
@@ -377,7 +373,7 @@ interface BankAccountForm {
             <h2 class="section-title">Logo</h2>
             <div class="logo-row">
               <img *ngIf="form.logoUrl" class="logo-preview" [src]="fileUrl(form.logoUrl)" alt="Logo del edificio" />
-              <div class="logo-actions">
+              <div class="logo-actions" *ngIf="!readOnly">
                 <label class="template-upload" [class.disabled]="uploadingLogo">
                   <i class="pi" [class.pi-upload]="!uploadingLogo" [class.pi-spin]="uploadingLogo" [class.pi-spinner]="uploadingLogo"></i>
                   {{ uploadingLogo ? 'Subiendo...' : (form.logoUrl ? 'Cambiar logo' : 'Adjuntar logo') }}
@@ -431,12 +427,13 @@ interface BankAccountForm {
                   <a class="template-file" [href]="fileUrl(file.url)" target="_blank" rel="noopener">
                     <i class="pi pi-file"></i> {{ file.fileName }}
                   </a>
-                  <button type="button" class="template-remove" (click)="form.bylaws = null" pTooltip="Quitar documento" tooltipPosition="top">
+                  <button type="button" class="template-remove" *ngIf="!readOnly" (click)="form.bylaws = null" pTooltip="Quitar documento" tooltipPosition="top">
                     <i class="pi pi-times"></i>
                   </button>
                 </ng-container>
                 <ng-template #noBylaws>
-                  <label class="template-upload" [class.disabled]="uploadingBylaws">
+                  <span class="field-hint" *ngIf="readOnly">Sin documento cargado.</span>
+                  <label class="template-upload" *ngIf="!readOnly" [class.disabled]="uploadingBylaws">
                     <i class="pi" [class.pi-upload]="!uploadingBylaws" [class.pi-spin]="uploadingBylaws" [class.pi-spinner]="uploadingBylaws"></i>
                     {{ uploadingBylaws ? 'Subiendo...' : 'Adjuntar documento' }}
                     <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden [disabled]="uploadingBylaws" (change)="onBylawsSelected($event)" />
@@ -485,52 +482,51 @@ interface BankAccountForm {
         <ng-container *ngIf="activeTab === 'billing'">
           <section class="form-section">
             <h2 class="section-title">Datos fiscales</h2>
-            <p-message *ngIf="isBuildingManager" severity="info" text="Los datos fiscales los define la administración."></p-message>
             <div class="field-row">
               <div class="field">
                 <label for="ruc">{{ regional.taxIdLabel }}</label>
                 <input id="ruc" type="text" [(ngModel)]="form.ruc" name="ruc" [placeholder]="regional.countryCode === 'PY' ? 'Ej: 80012345-0' : ''" maxlength="20"
-                       autocomplete="off" [disabled]="isBuildingManager" (input)="rucError = ''" />
+                       autocomplete="off" (input)="rucError = ''" />
                 <small class="field-error" *ngIf="rucError">{{ rucError }}</small>
                 <small class="field-hint" *ngIf="!rucError">{{ regional.countryCode === 'PY' ? 'Con guion y dígito verificador. Se valida al guardar.' : 'Se valida el formato al guardar.' }}</small>
               </div>
               <div class="field">
                 <label for="legalName">Razón social</label>
                 <input id="legalName" type="text" [(ngModel)]="form.legalName" name="legalName"
-                       placeholder="Nombre legal del contribuyente" maxlength="200" autocomplete="off" [disabled]="isBuildingManager" />
+                       placeholder="Nombre legal del contribuyente" maxlength="200" autocomplete="off" />
               </div>
             </div>
             <div class="field-row">
               <div class="field">
                 <label for="taxpayerType">Tipo de contribuyente</label>
                 <p-select id="taxpayerType" [options]="taxpayerTypeOptions" [(ngModel)]="form.taxpayerType" name="taxpayerType"
-                          optionLabel="label" optionValue="value" placeholder="Seleccionar..." [showClear]="true"
-                          styleClass="full-select" [disabled]="isBuildingManager">
+                          optionLabel="label" optionValue="value" placeholder="Seleccionar..." [showClear]="!readOnly"
+                          styleClass="full-select" [disabled]="readOnly">
                 </p-select>
               </div>
               <div class="field">
                 <label for="vatRegime">Régimen de IVA</label>
                 <p-select id="vatRegime" [options]="vatRegimeOptions" [(ngModel)]="form.vatRegime" name="vatRegime"
-                          optionLabel="label" optionValue="value" placeholder="Seleccionar..." [showClear]="true"
-                          styleClass="full-select" [disabled]="isBuildingManager">
+                          optionLabel="label" optionValue="value" placeholder="Seleccionar..." [showClear]="!readOnly"
+                          styleClass="full-select" [disabled]="readOnly">
                 </p-select>
               </div>
             </div>
             <div class="field">
               <label for="economicActivity">Actividad económica</label>
               <input id="economicActivity" type="text" [(ngModel)]="form.economicActivity" name="economicActivity"
-                     placeholder="Ej: Administración de condominios" maxlength="200" autocomplete="off" [disabled]="isBuildingManager" />
+                     placeholder="Ej: Administración de condominios" maxlength="200" autocomplete="off" />
             </div>
             <div class="field-row">
               <div class="field">
                 <label for="fiscalAddress">Dirección fiscal</label>
                 <input id="fiscalAddress" type="text" [(ngModel)]="form.fiscalAddress" name="fiscalAddress"
-                       placeholder="Si se deja vacía, se usa la dirección del edificio" maxlength="300" autocomplete="off" [disabled]="isBuildingManager" />
+                       placeholder="Si se deja vacía, se usa la dirección del edificio" maxlength="300" autocomplete="off" />
               </div>
               <div class="field">
                 <label for="invoiceEmail">Email para recibir comprobantes</label>
                 <input id="invoiceEmail" type="email" [(ngModel)]="form.invoiceEmail" name="invoiceEmail"
-                       placeholder="facturas@edificio.com" maxlength="160" autocomplete="off" [disabled]="isBuildingManager" />
+                       placeholder="facturas@edificio.com" maxlength="160" autocomplete="off" />
               </div>
             </div>
             <small class="field-hint">
@@ -545,7 +541,7 @@ interface BankAccountForm {
               <label for="invoicingMode">Modo de facturación <span class="required">*</span></label>
               <p-select id="invoicingMode" [options]="invoicingModeOptions" [(ngModel)]="form.invoicingMode"
                         name="invoicingMode" optionLabel="label" optionValue="value"
-                        placeholder="Seleccionar..." styleClass="full-select">
+                        placeholder="Seleccionar..." styleClass="full-select" [disabled]="readOnly">
               </p-select>
             </div>
           </section>
@@ -597,13 +593,13 @@ interface BankAccountForm {
               <div class="field">
                 <label for="defaultDueDay">Día de vencimiento por defecto <span class="optional">(opcional)</span></label>
                 <input id="defaultDueDay" type="number" [(ngModel)]="form.defaultDueDay" name="defaultDueDay"
-                       placeholder="Ej: 10" min="1" max="31" [disabled]="isBuildingManager" />
+                       placeholder="Ej: 10" min="1" max="31" />
                 <small class="field-hint">Al crear un período nuevo, el vencimiento se propone ese día del mes siguiente. Vacío = día 10.</small>
               </div>
               <div class="field">
                 <label for="graceDays">Días de gracia <span class="optional">(opcional)</span></label>
                 <input id="graceDays" type="number" [(ngModel)]="form.graceDays" name="graceDays"
-                       placeholder="Ej: 5" min="0" max="365" [disabled]="isBuildingManager" />
+                       placeholder="Ej: 5" min="0" max="365" />
                 <small class="field-hint">Al crear un período nuevo, el corte de mora se propone esos días después del vencimiento.</small>
               </div>
             </div>
@@ -611,7 +607,7 @@ interface BankAccountForm {
               <label for="paymentInstructions">Instrucciones de pago <span class="optional">(opcional)</span></label>
               <textarea pTextarea id="paymentInstructions" [(ngModel)]="form.paymentInstructions" name="paymentInstructions"
                         placeholder="Ej: Transferir a la cuenta indicada y enviar el comprobante a la administración." rows="3"
-                        maxlength="1000" [disabled]="isBuildingManager"></textarea>
+                        maxlength="1000"></textarea>
             </div>
           </section>
 
@@ -621,7 +617,7 @@ interface BankAccountForm {
               <label for="incomeTreatment">Ingresos del período (saldo acumulado, alquileres, intereses...)</label>
               <p-select id="incomeTreatment" [options]="incomeTreatmentOptions" [(ngModel)]="form.incomeTreatment"
                         name="incomeTreatment" optionLabel="label" optionValue="value"
-                        styleClass="full-select" [disabled]="isBuildingManager">
+                        styleClass="full-select" [disabled]="readOnly">
               </p-select>
               <small class="field-hint">Acreditar: se reparten como descuento en la expensa de cada propietario. Ir al fondo de reserva: no reducen lo que se cobra.</small>
             </div>
@@ -629,13 +625,13 @@ interface BankAccountForm {
               <div class="field">
                 <label for="reservePct">Aporte al fondo de reserva (%) <span class="optional">(opcional)</span></label>
                 <input id="reservePct" type="number" [(ngModel)]="form.reserveFundPercentage" name="reserveFundPercentage"
-                       placeholder="Ej: 10" min="0" max="100" step="0.01" [disabled]="isBuildingManager" />
+                       placeholder="Ej: 10" min="0" max="100" step="0.01" />
                 <small class="field-hint">Porcentaje de los gastos comunes. Se cobra solo a las unidades (por coeficiente) al generar los cargos: no lo cargues también como gasto. Vacío = no se calcula.</small>
               </div>
               <div class="field">
                 <label for="extraPct">Aporte extraordinario (%) <span class="optional">(opcional)</span></label>
                 <input id="extraPct" type="number" [(ngModel)]="form.extraordinaryPercentage" name="extraordinaryPercentage"
-                       placeholder="Ej: 20" min="0" max="100" step="0.01" [disabled]="isBuildingManager" />
+                       placeholder="Ej: 20" min="0" max="100" step="0.01" />
                 <small class="field-hint">Porcentaje del sub total (gastos comunes + aporte de reserva). Se cobra solo a las unidades, como aporte extraordinario, al generar los cargos: no lo cargues también como gasto. Vacío = no se calcula.</small>
               </div>
             </div>
@@ -655,7 +651,7 @@ interface BankAccountForm {
                 <p-select id="lateFeeFrequency" [options]="lateFeeFrequencyOptions" [(ngModel)]="form.lateFeeFrequency"
                           name="lateFeeFrequency" optionLabel="label" optionValue="value"
                           placeholder="Seleccionar..." styleClass="full-select"
-                          [disabled]="!form.lateFeeRatePercentage">
+                          [disabled]="readOnly || (!form.lateFeeRatePercentage)">
                 </p-select>
                 <small class="field-hint">Cada intervalo suma la tasa sobre el monto original adeudado. Al cambiar esta configuración se notifica a todos los miembros del edificio.</small>
               </div>
@@ -671,22 +667,22 @@ interface BankAccountForm {
                 <div class="bank-card-head">
                   <strong>Cuenta {{ i + 1 }}</strong>
                   <label class="checkbox-label">
-                    <input type="checkbox" [(ngModel)]="a.isActive" [name]="'bankActive' + a.key" [disabled]="isBuildingManager" />
+                    <input type="checkbox" [(ngModel)]="a.isActive" [name]="'bankActive' + a.key" />
                     <span>Activa</span>
                   </label>
-                  <button type="button" class="template-remove" *ngIf="!isBuildingManager" (click)="removeBankAccount(i)"
+                  <button type="button" class="template-remove" *ngIf="!readOnly" (click)="removeBankAccount(i)"
                           pTooltip="Quitar cuenta" tooltipPosition="top"><i class="pi pi-trash"></i></button>
                 </div>
                 <div class="field-row">
                   <div class="field">
                     <label>Banco <span class="required">*</span></label>
                     <input type="text" [(ngModel)]="a.bankName" [name]="'bankName' + a.key" maxlength="120"
-                           placeholder="Ej: Banco Itaú" autocomplete="off" [disabled]="isBuildingManager" />
+                           placeholder="Ej: Banco Itaú" autocomplete="off" />
                   </div>
                   <div class="field">
                     <label>Tipo de cuenta</label>
                     <p-select [options]="bankAccountTypeOptions" [(ngModel)]="a.accountType" [name]="'bankType' + a.key"
-                              optionLabel="label" optionValue="value" styleClass="full-select" [disabled]="isBuildingManager">
+                              optionLabel="label" optionValue="value" styleClass="full-select" [disabled]="readOnly">
                     </p-select>
                   </div>
                 </div>
@@ -694,24 +690,24 @@ interface BankAccountForm {
                   <div class="field">
                     <label>Número de cuenta <span class="required">*</span></label>
                     <input type="text" [(ngModel)]="a.accountNumber" [name]="'bankNumber' + a.key" maxlength="40"
-                           autocomplete="off" [disabled]="isBuildingManager" />
+                           autocomplete="off" />
                   </div>
                   <div class="field">
                     <label>Alias <span class="optional">(opcional)</span></label>
                     <input type="text" [(ngModel)]="a.alias" [name]="'bankAlias' + a.key" maxlength="60"
-                           autocomplete="off" [disabled]="isBuildingManager" />
+                           autocomplete="off" />
                   </div>
                 </div>
                 <div class="field-row">
                   <div class="field">
                     <label>Titular <span class="required">*</span></label>
                     <input type="text" [(ngModel)]="a.holderName" [name]="'bankHolder' + a.key" maxlength="200"
-                           autocomplete="off" [disabled]="isBuildingManager" />
+                           autocomplete="off" />
                   </div>
                   <div class="field">
                     <label>Documento del titular (RUC / CI) <span class="optional">(opcional)</span></label>
                     <input type="text" [(ngModel)]="a.holderDocument" [name]="'bankDoc' + a.key" maxlength="30"
-                           autocomplete="off" [disabled]="isBuildingManager" />
+                           autocomplete="off" />
                   </div>
                 </div>
               </div>
@@ -719,12 +715,12 @@ interface BankAccountForm {
             </div>
             <div>
               <p-button type="button" label="Agregar cuenta" icon="pi pi-plus" [text]="true" [rounded]="true"
-                        *ngIf="!isBuildingManager && form.bankAccounts.length < maxBankAccounts" (onClick)="addBankAccount()">
+                        *ngIf="!readOnly && form.bankAccounts.length < maxBankAccounts" (onClick)="addBankAccount()">
               </p-button>
             </div>
             <div class="field checkbox-field">
               <label class="checkbox-label">
-                <input type="checkbox" [(ngModel)]="form.qrShowBankAccounts" name="qrShowBankAccounts" [disabled]="isBuildingManager" />
+                <input type="checkbox" [(ngModel)]="form.qrShowBankAccounts" name="qrShowBankAccounts" />
                 <span>Mostrar estas cuentas como «Datos para transferir» en la página del QR de la liquidación</span>
               </label>
               <small class="field-hint">
@@ -757,7 +753,7 @@ interface BankAccountForm {
             <div class="field">
               <label for="timeZoneId">Zona horaria</label>
               <p-select id="timeZoneId" [options]="timeZoneOptions" [(ngModel)]="form.timeZoneId" name="timeZoneId"
-                        optionLabel="label" optionValue="value" styleClass="full-select">
+                        optionLabel="label" optionValue="value" styleClass="full-select" [disabled]="readOnly">
               </p-select>
               <small class="field-hint">Dato de registro del edificio. Por ahora el sistema opera con la hora de Paraguay.</small>
             </div>
@@ -768,14 +764,14 @@ interface BankAccountForm {
             <div class="field">
               <label for="settlementApprovalMode">Quién aprueba la liquidación</label>
               <p-select id="settlementApprovalMode" [options]="approvalModeOptions" [(ngModel)]="form.settlementApprovalMode"
-                        name="settlementApprovalMode" optionLabel="label" optionValue="value" styleClass="full-select">
+                        name="settlementApprovalMode" optionLabel="label" optionValue="value" styleClass="full-select" [disabled]="readOnly">
               </p-select>
               <small class="field-hint">Con la revisión del presidente, la liquidación pasa por él antes de publicarse. Sin ella, la publica directamente la administración después del encargado.</small>
             </div>
             <div class="field">
               <label for="fiscalYearEndMonth">Mes de cierre del ejercicio</label>
               <p-select id="fiscalYearEndMonth" [options]="monthOptions" [(ngModel)]="form.fiscalYearEndMonth" name="fiscalYearEndMonth"
-                        optionLabel="label" optionValue="value" [showClear]="true" placeholder="Sin definir" styleClass="full-select">
+                        optionLabel="label" optionValue="value" [showClear]="!readOnly" placeholder="Sin definir" styleClass="full-select" [disabled]="readOnly">
               </p-select>
               <small class="field-hint">Lo fija el reglamento. La rendición de cuentas se cuenta desde este cierre.</small>
             </div>
@@ -792,11 +788,13 @@ interface BankAccountForm {
           </section>
         </ng-container>
 
+        </fieldset>
+
         <section class="form-actions">
-          <p-button type="button" label="Cancelar" [text]="true" [rounded]="true" severity="secondary"
+          <p-button type="button" [label]="readOnly ? 'Volver' : 'Cancelar'" [text]="true" [rounded]="true" severity="secondary"
                     (onClick)="cancel()" pTooltip="Cancelar y volver al listado" tooltipPosition="top">
           </p-button>
-          <p-button type="submit" [label]="isEditing ? 'Guardar cambios' : 'Guardar edificio'"
+          <p-button type="submit" *ngIf="!readOnly" [label]="isEditing ? 'Guardar cambios' : 'Guardar edificio'"
                     [text]="true" [rounded]="true" [loading]="isSaving"
                     [pTooltip]="isEditing ? 'Guardar cambios' : 'Guardar nuevo edificio'" tooltipPosition="top">
           </p-button>
@@ -822,6 +820,8 @@ interface BankAccountForm {
     .tab-btn.has-error { color:#e74c3c; }
     .tab-btn.has-error::after { content:''; width:7px; height:7px; border-radius:50%; background:#e74c3c; }
     .form-section { display:flex; flex-direction:column; gap:1.25rem; }
+    /* Solo lectura: el fieldset deshabilita los campos sin alterar el diseño del formulario. */
+    .ro-fields { display: contents; }
     .field-row { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
     .field-row-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:1.25rem; }
     .field-row-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:1.25rem; }
@@ -1042,13 +1042,8 @@ export class BuildingCreatePageComponent implements OnInit {
     const l = currentLocale();
     return { countryCode: l.countryCode, regionLabel: l.regionLabel, jurisdictions: l.jurisdictions, buildingFieldLabels: l.buildingFieldLabels, taxIdLabel: l.taxIdLabel, timeZoneId: l.timeZoneId };
   }
-  get isBuildingManager()  { return this.auth.hasRole('BuildingManager'); }
-  get isCompanyAdmin()     { return this.auth.hasRole('CompanyAdmin'); }
-  get condominiumLocked()  { return this.isCompanyAdmin && !!this.auth.currentUser()?.condominiumId; }
-  get lockedCondominiumName() {
-    const condId = this.auth.currentUser()?.condominiumId;
-    return condId ? (this.allCondominiums.find(c => c.id === condId)?.name ?? condId) : '';
-  }
+  // Los edificios solo los crea y modifica el equipo de Expenses: el resto los ve en modo consulta.
+  get readOnly()           { return !this.isSuperAdmin; }
   get selectedPrefix() { return PHONE_PREFIXES.find(p => p.value === this.form.phonePrefix); }
   get hasCoordinates() { return this.form.latitude !== null && this.form.longitude !== null && this.form.latitude !== undefined && this.form.longitude !== undefined; }
   get mapUrl() { return `https://www.google.com/maps?q=${this.form.latitude},${this.form.longitude}`; }
@@ -1142,11 +1137,6 @@ export class BuildingCreatePageComponent implements OnInit {
           };
         }
         this.refreshCondominiumOptions();
-
-        // Pre-fijar condominio para admin asignado a un condominio específico
-        if (!id && this.condominiumLocked) {
-          this.form.condominiumId = this.auth.currentUser()?.condominiumId ?? '';
-        }
 
         this.loading = false; this.cdr.markForCheck();
       },
@@ -1275,6 +1265,7 @@ export class BuildingCreatePageComponent implements OnInit {
   }
 
   save(): void {
+    if (this.readOnly) return;
     this.phoneError = ''; this.emailError = ''; this.rucError = ''; this.phoneErrors = {}; this.errorTab = null;
     const companyId     = this.form.companyId || null;
     const condominiumId = this.form.condominiumId || null;
@@ -1312,32 +1303,30 @@ export class BuildingCreatePageComponent implements OnInit {
       if (problem) { this.phoneErrors = { [key]: problem }; this.fail(tab, ''); return; }
     }
 
-    // Datos fiscales: solo los edita quien administra. El RUC se valida solo si lo cambiaron (igual que el backend).
+    // El RUC se valida solo si lo cambiaron (igual que el backend).
     const ruc = this.form.ruc.trim();
-    if (!this.isBuildingManager) {
-      if (ruc && ruc !== this.originalRuc.trim() && !isValidTaxId(ruc, this.regional.countryCode)) {
-        this.rucError = this.regional.countryCode === 'PY'
-          ? 'RUC no válido: usá el formato 80012345-0 con su dígito verificador correcto.'
-          : this.regional.countryCode === 'AR'
-            ? `${this.regional.taxIdLabel} no válido: debe tener 11 dígitos (por ejemplo 30-12345678-9).`
-            : `${this.regional.taxIdLabel} no válido: solo letras, números, puntos y guiones.`;
-        this.fail('billing', '');
+    if (ruc && ruc !== this.originalRuc.trim() && !isValidTaxId(ruc, this.regional.countryCode)) {
+      this.rucError = this.regional.countryCode === 'PY'
+        ? 'RUC no válido: usá el formato 80012345-0 con su dígito verificador correcto.'
+        : this.regional.countryCode === 'AR'
+          ? `${this.regional.taxIdLabel} no válido: debe tener 11 dígitos (por ejemplo 30-12345678-9).`
+          : `${this.regional.taxIdLabel} no válido: solo letras, números, puntos y guiones.`;
+      this.fail('billing', '');
+      return;
+    }
+    const invoiceEmail = this.form.invoiceEmail.trim();
+    if (invoiceEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invoiceEmail)) { this.fail('billing', 'El email para comprobantes no es válido.'); return; }
+
+    const dueDay = numOrNull(this.form.defaultDueDay);
+    if (dueDay !== null && (dueDay < 1 || dueDay > 31)) { this.fail('accounting', 'El día de vencimiento debe estar entre 1 y 31.'); return; }
+    const grace = numOrNull(this.form.graceDays);
+    if (grace !== null && (grace < 0 || grace > 365)) { this.fail('accounting', 'Los días de gracia deben estar entre 0 y 365.'); return; }
+
+    for (let i = 0; i < this.form.bankAccounts.length; i++) {
+      const a = this.form.bankAccounts[i];
+      if (!a.bankName.trim() || !a.accountNumber.trim() || !a.holderName.trim()) {
+        this.fail('accounting', `Cuenta bancaria ${i + 1}: completá el banco, el número de cuenta y el titular.`);
         return;
-      }
-      const invoiceEmail = this.form.invoiceEmail.trim();
-      if (invoiceEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invoiceEmail)) { this.fail('billing', 'El email para comprobantes no es válido.'); return; }
-
-      const dueDay = numOrNull(this.form.defaultDueDay);
-      if (dueDay !== null && (dueDay < 1 || dueDay > 31)) { this.fail('accounting', 'El día de vencimiento debe estar entre 1 y 31.'); return; }
-      const grace = numOrNull(this.form.graceDays);
-      if (grace !== null && (grace < 0 || grace > 365)) { this.fail('accounting', 'Los días de gracia deben estar entre 0 y 365.'); return; }
-
-      for (let i = 0; i < this.form.bankAccounts.length; i++) {
-        const a = this.form.bankAccounts[i];
-        if (!a.bankName.trim() || !a.accountNumber.trim() || !a.holderName.trim()) {
-          this.fail('accounting', `Cuenta bancaria ${i + 1}: completá el banco, el número de cuenta y el titular.`);
-          return;
-        }
       }
     }
 
@@ -1385,20 +1374,18 @@ export class BuildingCreatePageComponent implements OnInit {
                   administratorRegistryNumber: nullIfBlank(this.form.administratorRegistryNumber),
                   fiscalYearEndMonth: numOrNull(this.form.fiscalYearEndMonth),
                   settlementApprovalMode: this.form.settlementApprovalMode,
-                  ...(!this.isBuildingManager ? {
-                    ruc: nullIfBlank(ruc), legalName: nullIfBlank(this.form.legalName),
-                    taxpayerType: this.form.taxpayerType, vatRegime: this.form.vatRegime,
-                    economicActivity: nullIfBlank(this.form.economicActivity), fiscalAddress: nullIfBlank(this.form.fiscalAddress),
-                    invoiceEmail: nullIfBlank(this.form.invoiceEmail),
-                    defaultDueDay: numOrNull(this.form.defaultDueDay), graceDays: numOrNull(this.form.graceDays),
-                    paymentInstructions: nullIfBlank(this.form.paymentInstructions),
-                    qrShowBankAccounts: this.form.qrShowBankAccounts,
-                    bankAccounts: this.form.bankAccounts.map(a => ({
-                      id: a.id, bankName: a.bankName.trim(), accountType: a.accountType, accountNumber: a.accountNumber.trim(),
-                      holderName: a.holderName.trim(), holderDocument: nullIfBlank(a.holderDocument), alias: nullIfBlank(a.alias),
-                      isActive: a.isActive
-                    }))
-                  } : {}),
+                  ruc: nullIfBlank(ruc), legalName: nullIfBlank(this.form.legalName),
+                  taxpayerType: this.form.taxpayerType, vatRegime: this.form.vatRegime,
+                  economicActivity: nullIfBlank(this.form.economicActivity), fiscalAddress: nullIfBlank(this.form.fiscalAddress),
+                  invoiceEmail: nullIfBlank(this.form.invoiceEmail),
+                  defaultDueDay: numOrNull(this.form.defaultDueDay), graceDays: numOrNull(this.form.graceDays),
+                  paymentInstructions: nullIfBlank(this.form.paymentInstructions),
+                  qrShowBankAccounts: this.form.qrShowBankAccounts,
+                  bankAccounts: this.form.bankAccounts.map(a => ({
+                    id: a.id, bankName: a.bankName.trim(), accountType: a.accountType, accountNumber: a.accountNumber.trim(),
+                    holderName: a.holderName.trim(), holderDocument: nullIfBlank(a.holderDocument), alias: nullIfBlank(a.alias),
+                    isActive: a.isActive
+                  })),
                   ...(this.isSuperAdmin ? {
                     invoicingMode: this.form.invoicingMode || null,
                     useStandardTemplates: standard,

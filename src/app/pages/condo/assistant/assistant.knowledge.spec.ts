@@ -54,6 +54,16 @@ describe('Asistente del panel', () => {
         expect(topicsFor('CompanyOperator').some((t) => t.id === 'vote-create')).toBeFalse();
     });
 
+    it('los edificios y las unidades se consultan, pero los cambia el equipo de Expenses', () => {
+        for (const role of ['CompanyAdmin', 'CompanyOperator', 'BuildingManager'] as AssistantRole[]) {
+            for (const text of ['editar un edificio', 'cambiar los datos del edificio', 'cargar el logo', 'adjuntar el logo', 'adjuntar el reglamento', 'editar una unidad', 'desactivar una unidad', 'desactivar un edificio']) {
+                expect(answerQuestion(text, role).kind).withContext(`${role}: ${text}`).toBe('restricted');
+            }
+            expect(answerQuestion('dónde veo las unidades', role).kind).toBe('topic');
+            expect(answerQuestion('ver los edificios', role).kind).toBe('topic');
+        }
+    });
+
     it('cada tema de la lista se reconoce por su propia pregunta o va a soporte por una regla', () => {
         for (const role of ['CompanyAdmin', 'CompanyOperator', 'BuildingManager'] as AssistantRole[]) {
             for (const topic of topicsFor(role)) {

@@ -37,7 +37,7 @@ const PHONE_PREFIXES: PhonePrefix[] = [
           <i class="pi pi-arrow-left"></i>
         </button>
         <div>
-          <h1>{{ isEditing ? 'Editar condominio' : 'Nuevo condominio' }}</h1>
+          <h1>{{ readOnly ? 'Datos del condominio' : isEditing ? 'Editar condominio' : 'Nuevo condominio' }}</h1>
           <p>{{ isEditing ? editingName : 'Complete los datos para registrar un nuevo condominio.' }}</p>
         </div>
       </div>
@@ -45,7 +45,11 @@ const PHONE_PREFIXES: PhonePrefix[] = [
       <p-message *ngIf="loadError" severity="error" [text]="loadError"></p-message>
       <div *ngIf="loading" class="app-state">Cargando datos...</div>
 
+      <p-message *ngIf="readOnly" severity="info" text="Solo el equipo de Expenses puede modificar los condominios. Si hay algo para corregir, pedilo a soporte."></p-message>
+
       <form class="create-form" (ngSubmit)="save()" *ngIf="!loading && !loadError">
+
+        <fieldset class="ro-fields" [disabled]="readOnly">
 
         <!-- Empresa: selector en create (SuperAdmin), read-only badge en edit -->
         <section class="form-section" *ngIf="isSuperAdmin">
@@ -54,7 +58,7 @@ const PHONE_PREFIXES: PhonePrefix[] = [
             <label for="company">Empresa <span class="optional">(opcional)</span></label>
             <p-select id="company" [options]="companyOptions" [(ngModel)]="form.companyId" name="companyId"
                       optionLabel="label" optionValue="value" placeholder="Seleccionar empresa..."
-                      [showClear]="true" styleClass="full-select">
+                      [showClear]="!readOnly" styleClass="full-select" [disabled]="readOnly">
             </p-select>
           </div>
           <div class="field" *ngIf="isEditing && editingCompanyName">
@@ -84,7 +88,7 @@ const PHONE_PREFIXES: PhonePrefix[] = [
               <label>Teléfono de contacto</label>
               <div class="phone-row">
                 <p-select [options]="prefixOptions" [(ngModel)]="form.phonePrefix" name="phonePrefix"
-                          optionLabel="label" optionValue="value" placeholder="País" styleClass="phone-prefix-select">
+                          optionLabel="label" optionValue="value" placeholder="País" styleClass="phone-prefix-select" [disabled]="readOnly">
                   <ng-template pTemplate="selectedItem" let-item>
                     <span *ngIf="item">{{ item.flag }} {{ item.value }}</span>
                   </ng-template>
@@ -125,11 +129,13 @@ const PHONE_PREFIXES: PhonePrefix[] = [
           </div>
         </section>
 
+        </fieldset>
+
         <section class="form-actions">
-          <p-button type="button" label="Cancelar" [text]="true" [rounded]="true" severity="secondary"
+          <p-button type="button" [label]="readOnly ? 'Volver' : 'Cancelar'" [text]="true" [rounded]="true" severity="secondary"
                     (onClick)="cancel()" pTooltip="Cancelar y volver al listado" tooltipPosition="top">
           </p-button>
-          <p-button type="submit" [label]="isEditing ? 'Guardar cambios' : 'Guardar condominio'"
+          <p-button type="submit" *ngIf="!readOnly" [label]="isEditing ? 'Guardar cambios' : 'Guardar condominio'"
                     [text]="true" [rounded]="true" [loading]="isSaving"
                     [pTooltip]="isEditing ? 'Guardar cambios' : 'Guardar nuevo condominio'" tooltipPosition="top">
           </p-button>
@@ -147,6 +153,8 @@ const PHONE_PREFIXES: PhonePrefix[] = [
     .back-btn:hover { background:rgba(19,133,182,0.08); color:var(--brand-blue); }
     .create-form { display:flex; flex-direction:column; gap:2rem; }
     .form-section { display:flex; flex-direction:column; gap:1.25rem; }
+    /* Solo lectura: el fieldset deshabilita los campos sin alterar el diseño del formulario. */
+    .ro-fields { display: contents; }
     .field-row { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; }
     .section-title { font-size:0.9rem; font-weight:600; text-transform:uppercase; letter-spacing:0.06em;
       color:var(--brand-muted); margin:0 0 0.25rem; padding-bottom:0.5rem; border-bottom:1px solid rgba(19,133,182,0.1); }
@@ -198,6 +206,7 @@ export class CondominiumCreatePageComponent implements OnInit {
   form = { companyId:'', name:'', code:'', address:'', description:'', phonePrefix:'+595', phoneNumber:'', email:'', isActive:true };
 
   get isSuperAdmin() { return this.auth.hasRole('SuperAdmin'); }
+  get readOnly() { return !this.isSuperAdmin; }
   get selectedPrefix() { return PHONE_PREFIXES.find(p => p.value === this.form.phonePrefix); }
 
   ngOnInit(): void {
@@ -237,6 +246,7 @@ export class CondominiumCreatePageComponent implements OnInit {
   cancel()       { this.router.navigate(['/condominiums']); }
 
   save(): void {
+    if (this.readOnly) return;
     this.phoneError = ''; this.emailError = '';
     const companyId   = this.form.companyId || null;
     const name        = this.form.name.trim();

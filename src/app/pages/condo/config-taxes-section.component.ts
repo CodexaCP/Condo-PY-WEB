@@ -51,7 +51,7 @@ const REGIME_LABELS: Record<string, string> = { General: 'General', Resimple: 'R
           Régimen de IVA del edificio: <strong>{{ d.buildingVatRegime ? regime(d.buildingVatRegime) : 'sin definir' }}</strong>.
           <ng-container *ngIf="d.applies">Con régimen general hay que clasificar todas las cuentas: <strong>{{ d.definedCount }} de {{ d.totalCount }}</strong> clasificadas.</ng-container>
           <ng-container *ngIf="!d.applies">No es obligatorio clasificar las cuentas.</ng-container>
-          El régimen se cambia en la <a [routerLink]="['/buildings', d.buildingId]" [queryParams]="{ tab: 'billing' }">ficha del edificio</a>.
+          El régimen está en la <a [routerLink]="['/buildings', d.buildingId]" [queryParams]="{ tab: 'billing' }">ficha del edificio</a> y lo cambia el equipo de Expenses.
         </div>
 
         <div class="tools" *ngIf="d.canEdit && rows.length">
