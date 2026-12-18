@@ -46,7 +46,7 @@ export function trackHoliday(event: 'xmas_popup_view' | 'xmas_popup_close' | 'xm
 // Asistente animado (personaje con preguntas). Solo se envían el tema, el idioma y el lugar: nunca texto escrito por la persona.
 export type AssistantEvent = 'assistant_open' | 'assistant_question' | 'assistant_complete' | 'assistant_exit';
 
-export function trackAssistant(event: AssistantEvent, params: { placement: 'landing' | 'demo'; topic?: string; source?: 'chip' | 'texto'; step?: number }): void {
+export function trackAssistant(event: AssistantEvent, params: { placement: 'landing' | 'demo' | 'panel'; topic?: string; source?: 'chip' | 'texto'; step?: number }): void {
   const p: Record<string, string | number> = { placement: params.placement, language: pageLanguage() };
   if (params.topic) p['topic'] = params.topic;
   if (params.source) p['source'] = params.source;

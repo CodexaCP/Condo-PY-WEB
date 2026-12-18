@@ -8,6 +8,7 @@ import { LOGIN_TX } from '../../auth/login.i18n';
 import { GuideFigureComponent } from './guide-figure.component';
 import { GuideScreenComponent } from './guide-screen.component';
 import { GUIDE_TX } from './guide.i18n';
+import { PANEL_GUIDE_TX, panelSteps } from './guide.panel';
 import { GUIDE_ICONS, GUIDE_INITIAL_UI, GUIDE_TONES, GuideField, GuidePose, GuideStep, GuideTopic, GuideUiState, STEPS_BY_TOPIC } from './guide.script';
 
 const CANCEL = Symbol('cancel');
@@ -229,13 +230,19 @@ interface GuideCursor { x: number; y: number; visible: boolean; clicking: boolea
 export class GuideSceneComponent {
   readonly topic = input.required<GuideTopic>();
   readonly showDemoLink = input(false);
+  // Desde el panel con sesión se mide aparte; en las pantallas públicas sale de showDemoLink.
+  readonly placement = input<'panel' | null>(null);
   readonly closed = output<void>();
+
+  private from(): 'landing' | 'demo' | 'panel' {
+    return this.placement() ?? (this.showDemoLink() ? 'landing' : 'demo');
+  }
 
   private readonly lang = inject(LangService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly tx = computed(() => GUIDE_TX[this.lang.lang()]);
+  readonly tx = computed(() => (this.placement() === 'panel' ? PANEL_GUIDE_TX : GUIDE_TX[this.lang.lang()]));
   readonly loginTx = computed(() => LOGIN_TX[this.lang.lang()]);
-  readonly steps = computed(() => STEPS_BY_TOPIC[this.topic()]);
+  readonly steps = computed(() => (this.placement() === 'panel' ? panelSteps(STEPS_BY_TOPIC[this.topic()]) : STEPS_BY_TOPIC[this.topic()]));
   readonly title = computed(() => (this.topic() === 'clone-period' ? this.tx().sceneTitleClone : this.topic() === 'custom-need' ? this.tx().sceneTitleCustom : this.topic() === 'approve-payment' ? this.tx().sceneTitlePayment : this.topic() === 'settlement-flow' ? this.tx().sceneTitleSettlement : this.tx().sceneTitle));
   readonly talkMode = computed(() => this.topic() === 'custom-need'); // primer plano sin PC
   readonly snap = signal(false); // coloca al personaje sin deslizarlo
@@ -525,11 +532,11 @@ export class GuideSceneComponent {
   private markComplete(): void {
     if (this.completed) return;
     this.completed = true;
-    trackAssistant('assistant_complete', { placement: this.showDemoLink() ? 'landing' : 'demo', topic: this.topic() });
+    trackAssistant('assistant_complete', { placement: this.from(), topic: this.topic() });
   }
 
   close(): void {
-    if (!this.completed) trackAssistant('assistant_exit', { placement: this.showDemoLink() ? 'landing' : 'demo', topic: this.topic(), step: this.index() + 1 });
+    if (!this.completed) trackAssistant('assistant_exit', { placement: this.from(), topic: this.topic(), step: this.index() + 1 });
     this.run++;
     this.closed.emit();
   }

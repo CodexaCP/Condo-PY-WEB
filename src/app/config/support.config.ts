@@ -3,7 +3,7 @@ export const SUPPORT_CONTACT = {
   // Correo de soporte, ej. 'soporte@condopy.com.py'
   email: '',
   // WhatsApp con código de país y sin signos, ej. '595981123456'
-  whatsapp: '',
+  whatsapp: '595986645450',
   // Horario de atención, ej. 'Lunes a viernes de 8:00 a 17:00'
   hours: ''
 };

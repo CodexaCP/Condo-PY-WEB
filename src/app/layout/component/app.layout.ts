@@ -10,11 +10,12 @@ import { AppFooter } from './app.footer';
 import { LayoutService } from '@/app/layout/service/layout.service';
 import { AuthService } from '@/app/auth/auth.service';
 import { SeoService } from '@/app/core/seo.service';
+import { PanelAssistantComponent } from '@/app/pages/condo/assistant/panel-assistant.component';
 
 @Component({
     selector: 'app-layout',
     standalone: true,
-    imports: [CommonModule, AppTopbar, AppSidebar, RouterModule, AppFooter, Toast, SharedModule],
+    imports: [CommonModule, AppTopbar, AppSidebar, RouterModule, AppFooter, Toast, SharedModule, PanelAssistantComponent],
     template: `<div class="layout-wrapper" [ngClass]="containerClass()">
         <p-toast position="top-right" [life]="4500" [breakpoints]="{'960px': {width: '100%', right: '0', left: '0'}}"></p-toast>
         <!-- Avisos de notificaciones nuevas: se tocan para abrir el detalle (NotificationAlertService). -->
@@ -40,6 +41,9 @@ import { SeoService } from '@/app/core/seo.service';
             <app-footer></app-footer>
         </div>
         <div class="layout-mask"></div>
+        @if (showAssistant()) {
+            <app-panel-assistant />
+        }
     </div> `,
     styles: [`
         .notif-toast { display: flex; align-items: flex-start; gap: 0.85rem; flex: 1; min-width: 0; cursor: pointer; }
@@ -53,6 +57,9 @@ import { SeoService } from '@/app/core/seo.service';
 export class AppLayout {
     layoutService = inject(LayoutService);
     private readonly auth = inject(AuthService);
+
+    // El asistente es para el personal de la empresa; el SuperAdmin no lo ve.
+    readonly showAssistant = computed(() => this.auth.hasRole('CompanyAdmin', 'CompanyOperator', 'BuildingManager'));
 
     alertData(message: { data?: NotificationToastData }): NotificationToastData {
         return message.data ?? { icon: 'pi-bell', color: '#3b82f6', onTap: () => {} };
