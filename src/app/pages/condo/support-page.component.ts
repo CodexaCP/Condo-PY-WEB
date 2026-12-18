@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, inject, viewChild } from '@angular/core';
 import { Card } from 'primeng/card';
 import { AuthService } from '../../auth/auth.service';
 import { SUPPORT_CONTACT } from '../../config/support.config';
@@ -29,7 +29,7 @@ import { PanelAssistantComponent } from './assistant/panel-assistant.component';
           <i class="pi pi-angle-right support-go"></i>
         </a>
 
-        <a *ngIf="contact.whatsapp" class="support-card" [href]="'https://wa.me/' + contact.whatsapp" target="_blank" rel="noopener">
+        <a *ngIf="contact.whatsapp" class="support-card" [href]="'https://wa.me/' + contact.whatsapp" target="_blank" rel="noopener" (click)="askSupport($event)">
           <div class="support-icon"><i class="pi pi-whatsapp"></i></div>
           <div>
             <strong>WhatsApp</strong>
@@ -72,4 +72,15 @@ import { PanelAssistantComponent } from './assistant/panel-assistant.component';
 export class SupportPageComponent {
   readonly contact = SUPPORT_CONTACT;
   readonly showAssistant = inject(AuthService).hasRole('CompanyAdmin', 'CompanyOperator', 'BuildingManager');
+  private readonly assistant = viewChild(PanelAssistantComponent);
+  private readonly assistantBox = viewChild(PanelAssistantComponent, { read: ElementRef });
+
+  // Con el asistente en pantalla, la tarjeta pide soporte a través de él: así el mensaje lleva quién escribe y desde dónde.
+  askSupport(event: Event): void {
+    const assistant = this.assistant();
+    if (!assistant) return;
+    event.preventDefault();
+    assistant.connect();
+    this.assistantBox()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
 }

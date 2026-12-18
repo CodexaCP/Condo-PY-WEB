@@ -1,14 +1,17 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild, input } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { BuildingsApiService } from '../../../api/buildings-api.service';
+import { Building } from '../../../api/models';
 import { AuthService } from '../../../auth/auth.service';
-import { SUPPORT_CONTACT } from '../../../config/support.config';
 import { trackAssistant } from '../../../core/analytics';
 import { HolidayService } from '../../../core/holiday/holiday.service';
 import { currentLocale } from '../../../core/locale/locale.state';
 import { GuideFigureComponent } from '../../demo/guide/guide-figure.component';
 import { GuideSceneComponent } from '../../demo/guide/guide-scene.component';
 import { AssistantRole, AssistantTopic, answerQuestion, canDo, normalizeQuestion, topicsFor, whoCanDo } from './assistant.knowledge';
+import { supportUrl } from './support-message';
 
 interface ChatMessage {
     from: 'bot' | 'user';
@@ -17,6 +20,7 @@ interface ChatMessage {
     topic?: AssistantTopic;
     offer?: boolean; // muestra «Sí, conectar / No por ahora»
     link?: string;
+    buildings?: Building[]; // para elegir desde cuál escribe
 }
 
 const TEASER_KEY = 'expenses-assistant-teaser';
@@ -90,6 +94,13 @@ const NO = ['no', 'no por ahora', 'no gracias'];
                                     <div class="pa-actions">
                                         <button type="button" class="pa-btn primary" (click)="connect()">Sí, conectar</button>
                                         <button type="button" class="pa-btn" (click)="decline()">No por ahora</button>
+                                    </div>
+                                }
+                                @if (m.buildings && $last) {
+                                    <div class="pa-actions pa-buildings">
+                                        @for (b of m.buildings; track b.id) {
+                                            <button type="button" class="pa-btn" (click)="openWhatsApp(b)">{{ b.name }}</button>
+                                        }
                                     </div>
                                 }
                                 @if (m.link) {
@@ -285,6 +296,10 @@ const NO = ['no', 'no por ahora', 'no gracias'];
             .pa-btn {
                 padding: 0.35rem 0.9rem;
             }
+            .pa-buildings {
+                max-height: 9.5rem;
+                overflow-y: auto;
+            }
             .pa-btn.primary {
                 background: var(--p-primary-color);
                 color: var(--p-primary-contrast-color);
@@ -399,6 +414,8 @@ const NO = ['no', 'no por ahora', 'no gracias'];
 export class PanelAssistantComponent {
     private readonly auth = inject(AuthService);
     private readonly router = inject(Router);
+    private readonly buildingsApi = inject(BuildingsApiService);
+    private buildings: Building[] = [];
     private readonly holiday = inject(HolidayService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly log = viewChild<ElementRef<HTMLElement>>('log');
@@ -439,7 +456,7 @@ export class PanelAssistantComponent {
         let timer: ReturnType<typeof setTimeout> | undefined;
         // El globo de invitación sale una vez por sesión del navegador.
         afterNextRender(() => {
-            if (this.embedded()) return;
+            if (this.embedded()) return this.loadBuildings();
             try {
                 if (sessionStorage.getItem(TEASER_KEY)) return;
                 sessionStorage.setItem(TEASER_KEY, '1');
@@ -458,6 +475,7 @@ export class PanelAssistantComponent {
     show(): void {
         this.teaser.set(false);
         this.open.set(true);
+        this.loadBuildings();
         trackAssistant('assistant_open', { placement: 'panel' });
     }
 
@@ -502,11 +520,39 @@ export class PanelAssistantComponent {
         this.push({ from: 'bot', text: `${whoCanDo(topic)} Si querés, lo pedimos a soporte especializado. ¿Querés que te conectemos?`, offer: true });
     }
 
+    // El mensaje dice desde qué edificio escribe: el de la pantalla o el único; si hay varios, se pregunta.
     connect(): void {
-        const query = this.pendingQuestion ? ` Mi consulta: ${this.pendingQuestion}` : '';
-        const url = `https://wa.me/${SUPPORT_CONTACT.whatsapp}?text=${encodeURIComponent(`Hola, necesito soporte con Expenses.${query}`)}`;
+        const building = this.buildingInScreen() ?? (this.buildings.length === 1 ? this.buildings[0] : undefined);
+        if (!building && this.buildings.length > 1) {
+            this.push({ from: 'bot', text: '¿Desde qué edificio es tu consulta?', buildings: this.buildings });
+            return;
+        }
+        this.openWhatsApp(building);
+    }
+
+    openWhatsApp(building?: Building): void {
+        const user = this.auth.currentUser();
+        const url = supportUrl({ name: user?.fullName ?? '', building: building?.name, company: user?.companyName, question: this.pendingQuestion, path: this.router.url });
         window.open(url, '_blank', 'noopener,noreferrer');
         this.push({ from: 'bot', text: 'Te abro WhatsApp con soporte. Si no se abrió, usá este enlace:', link: url });
+    }
+
+    private buildingInScreen(): Building | undefined {
+        const tree = this.router.parseUrl(this.router.url);
+        const [first, second] = tree.root.children['primary']?.segments.map((s) => s.path) ?? [];
+        const id = tree.queryParams['buildingId'] ?? (first === 'buildings' ? second : undefined);
+        return this.buildings.find((b) => b.id === id);
+    }
+
+    private loadBuildings(): void {
+        this.buildingsApi
+            .getAll()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (all) => (this.buildings = all.filter((b) => b.isActive).sort((a, b) => a.name.localeCompare(b.name))),
+                // Sin la lista, el mensaje sale con el nombre de la empresa.
+                error: () => (this.buildings = [])
+            });
     }
 
     decline(): void {
