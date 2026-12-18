@@ -70,7 +70,7 @@ export function assistantTopics(): AssistantTopic[] {
                 'Períodos y cobros: periodos, gastos y estado de cuenta.',
                 'Reportes: libro de movimientos, estado de resultados y comparativo.',
                 'Comunidad: notificaciones, comunicados, reclamos, votaciones y amenities.',
-                'Mi cuenta: tutoriales y soporte.'
+                'Mi cuenta: tu plan.'
             ]
         ),
         t(
@@ -97,9 +97,6 @@ export function assistantTopics(): AssistantTopic[] {
                 `${propietarios} y ${residentes.toLowerCase()} usan la app del celular.`
             ]
         ),
-        t(start, 'tutorials', '¿Dónde están los videos tutoriales?', ['tutorial', 'video', 'capacitac'], ['Entrá en Mi cuenta → Tutoriales.'], {
-            route: '/tutorials'
-        }),
 
         // Acceso y usuarios
         t(

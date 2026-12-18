@@ -215,9 +215,7 @@ export class AppMenu {
                             ...(canViewMarketplaceAccount ? [{ label: 'Cuenta del Marketplace', icon: 'pi pi-fw pi-wallet', routerLink: ['/marketplace-account'] }] : [])
                         ]),
                         group('Mi cuenta', 'pi pi-fw pi-user', 'cuenta', [
-                            { label: 'Mi plan', icon: 'pi pi-fw pi-bookmark', routerLink: ['/my-plan'] },
-                            { label: 'Tutoriales', icon: 'pi pi-fw pi-play-circle', routerLink: ['/tutorials'] },
-                            { label: 'Soporte', icon: 'pi pi-fw pi-headphones', routerLink: ['/soporte'] }
+                            { label: 'Mi plan', icon: 'pi pi-fw pi-bookmark', routerLink: ['/my-plan'] }
                         ])
                     ]
                 }
