@@ -1,13 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { Card } from 'primeng/card';
+import { AuthService } from '../../auth/auth.service';
 import { SUPPORT_CONTACT } from '../../config/support.config';
+import { PanelAssistantComponent } from './assistant/panel-assistant.component';
 
-// Soporte para los clientes (administradores de empresa, operadores y encargados): canales de contacto.
+// Soporte para los clientes (administradores de empresa, operadores y encargados): canales de contacto y el asistente.
 @Component({
   standalone: true,
   selector: 'app-support-page',
-  imports: [CommonModule, Card],
+  imports: [CommonModule, Card, PanelAssistantComponent],
   template: `
     <p-card styleClass="app-page-card">
       <div class="app-page-head">
@@ -42,12 +44,17 @@ import { SUPPORT_CONTACT } from '../../config/support.config';
         <i class="pi pi-info-circle"></i> Pronto vas a poder comunicarte con soporte desde esta sección.
       </p>
     </p-card>
+
+    @if (showAssistant) {
+      <app-panel-assistant class="support-assistant" [embedded]="true" />
+    }
   `,
   styles: [`
-    .support-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+    .support-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+    .support-assistant { display: block; margin-top: 1rem; }
     .support-card {
       display: grid; grid-template-columns: auto 1fr auto; gap: 0.9rem; align-items: center;
-      padding: 1rem 1.1rem; border-radius: 16px; text-decoration: none; color: inherit;
+      padding: 0.6rem 0.9rem; border-radius: 16px; text-decoration: none; color: inherit;
       border: 1px solid rgba(19,133,182,0.12); background: rgba(255,255,255,0.8);
       transition: box-shadow 0.18s, transform 0.15s;
     }
@@ -64,4 +71,5 @@ import { SUPPORT_CONTACT } from '../../config/support.config';
 })
 export class SupportPageComponent {
   readonly contact = SUPPORT_CONTACT;
+  readonly showAssistant = inject(AuthService).hasRole('CompanyAdmin', 'CompanyOperator', 'BuildingManager');
 }

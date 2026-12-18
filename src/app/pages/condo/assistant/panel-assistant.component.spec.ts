@@ -66,6 +66,27 @@ describe('PanelAssistantComponent', () => {
     });
 });
 
+describe('PanelAssistantComponent incrustado en Soporte', () => {
+    it('se ve abierto sin tocar nada, sin botón flotante ni cierre, y responde', async () => {
+        TestBed.configureTestingModule({
+            imports: [PanelAssistantComponent],
+            providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: { currentUser: signal({ role: 'CompanyAdmin' }) } }]
+        });
+        const fixture = TestBed.createComponent(PanelAssistantComponent);
+        fixture.componentRef.setInput('embedded', true);
+        await fixture.whenStable();
+        const el = fixture.nativeElement as HTMLElement;
+
+        expect(el.querySelector('[role="region"]')).not.toBeNull();
+        expect(el.querySelector('.pa-fab, .pa-backdrop, .pa-x')).toBeNull();
+
+        fixture.componentInstance.question = 'como creo un periodo';
+        fixture.componentInstance.ask();
+        await fixture.whenStable();
+        expect(el.querySelectorAll('.pa-msg ol li').length).toBeGreaterThan(1);
+    });
+});
+
 describe('Animaciones del panel', () => {
     it('no incluyen los pasos de ingreso ni tutean', () => {
         for (const topic of ['create-period', 'clone-period'] as const) {

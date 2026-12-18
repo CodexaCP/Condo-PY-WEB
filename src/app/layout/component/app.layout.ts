@@ -1,7 +1,9 @@
 import { Component, computed, effect, inject } from '@angular/core';
 import { NotificationToastData } from '@/app/core/notification-alert.service';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
+import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { Toast } from 'primeng/toast';
 import { SharedModule } from 'primeng/api';
 import { AppTopbar } from './app.topbar';
@@ -58,8 +60,17 @@ export class AppLayout {
     layoutService = inject(LayoutService);
     private readonly auth = inject(AuthService);
 
-    // El asistente es para el personal de la empresa; el SuperAdmin no lo ve.
-    readonly showAssistant = computed(() => this.auth.hasRole('CompanyAdmin', 'CompanyOperator', 'BuildingManager'));
+    private readonly router = inject(Router);
+    private readonly url = toSignal(
+        this.router.events.pipe(
+            filter((e) => e instanceof NavigationEnd),
+            map(() => this.router.url)
+        ),
+        { initialValue: this.router.url }
+    );
+
+    // El asistente es para el personal de la empresa; el SuperAdmin no lo ve. En Soporte ya está dentro de la página.
+    readonly showAssistant = computed(() => this.auth.hasRole('CompanyAdmin', 'CompanyOperator', 'BuildingManager') && !this.url().startsWith('/soporte'));
 
     alertData(message: { data?: NotificationToastData }): NotificationToastData {
         return message.data ?? { icon: 'pi-bell', color: '#3b82f6', onTap: () => {} };

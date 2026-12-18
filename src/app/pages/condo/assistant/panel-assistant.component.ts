@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../auth/auth.service';
@@ -24,6 +24,7 @@ const YES = ['si', 'si por favor', 'si conectar', 'si quiero', 'dale', 'ok', 'cl
 const NO = ['no', 'no por ahora', 'no gracias'];
 
 // Asistente del panel: la minifigura en la esquina y, al abrirlo, una ventana grande con temas y preguntas.
+// Con `embedded` va siempre abierto como parte de la página (pantalla Soporte).
 @Component({
     standalone: true,
     selector: 'app-panel-assistant',
@@ -31,7 +32,7 @@ const NO = ['no', 'no por ahora', 'no gracias'];
     imports: [FormsModule, GuideFigureComponent, GuideSceneComponent],
     host: { '(document:keydown.escape)': 'close()' },
     template: `
-        @if (!open() && !scene()) {
+        @if (!embedded() && !open() && !scene()) {
             <button type="button" class="pa-fab" aria-label="Abrir el asistente de Expenses" (click)="show()">
                 <app-guide-figure pose="idle" />
             </button>
@@ -43,9 +44,11 @@ const NO = ['no', 'no por ahora', 'no gracias'];
             }
         }
 
-        @if (open()) {
-            <div class="pa-backdrop" (click)="close()"></div>
-            <div class="pa-dialog" role="dialog" aria-modal="true" aria-label="Asistente de Expenses">
+        @if (open() || embedded()) {
+            @if (!embedded()) {
+                <div class="pa-backdrop" (click)="close()"></div>
+            }
+            <div class="pa-dialog" [class.embedded]="embedded()" [attr.role]="embedded() ? 'region' : 'dialog'" [attr.aria-modal]="embedded() ? null : 'true'" aria-label="Asistente de Expenses">
                 <aside class="pa-side">
                     <app-guide-figure [pose]="pose()" />
                     <b>Asistente Expenses</b>
@@ -54,7 +57,9 @@ const NO = ['no', 'no por ahora', 'no gracias'];
                 </aside>
 
                 <section class="pa-chat">
-                    <button type="button" class="pa-x" aria-label="Cerrar" (click)="close()"><i class="pi pi-times"></i></button>
+                    @if (!embedded()) {
+                        <button type="button" class="pa-x" aria-label="Cerrar" (click)="close()"><i class="pi pi-times"></i></button>
+                    }
 
                     <div class="pa-log" #log aria-live="polite">
                         <div class="pa-msg bot">¡Hola! Soy el asistente virtual de Expenses. Te ayudo con las tareas de todos los días. Elegí un tema o escribí tu pregunta.</div>
@@ -357,6 +362,37 @@ const NO = ['no', 'no por ahora', 'no gracias'];
                     bottom: 132px;
                 }
             }
+            .pa-dialog.embedded {
+                position: static;
+                transform: none;
+                z-index: auto;
+                grid-template-columns: 340px minmax(0, 1fr);
+                width: 100%;
+                height: calc(100dvh - 17rem);
+                min-height: 560px;
+                border: 1px solid var(--p-content-border-color);
+                box-shadow: none;
+            }
+            .embedded .pa-side app-guide-figure {
+                max-width: 300px;
+            }
+            .embedded .pa-log {
+                padding-top: 0;
+            }
+            @media (max-width: 1100px) {
+                .pa-dialog.embedded {
+                    grid-template-columns: 240px minmax(0, 1fr);
+                }
+            }
+            @media (max-width: 720px) {
+                .pa-dialog.embedded {
+                    grid-template-columns: minmax(0, 1fr);
+                    height: calc(100dvh - 8rem);
+                }
+                .embedded .pa-side app-guide-figure {
+                    width: 64px;
+                }
+            }
         `
     ]
 })
@@ -368,6 +404,7 @@ export class PanelAssistantComponent {
     private readonly log = viewChild<ElementRef<HTMLElement>>('log');
     private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
 
+    readonly embedded = input(false);
     readonly open = signal(false);
     readonly teaser = signal(false);
     readonly scene = signal<AssistantTopic['scene'] | null>(null);
@@ -396,12 +433,13 @@ export class PanelAssistantComponent {
         // En pantallas táctiles no se enfoca solo: el teclado taparía los temas.
         effect(() => {
             const input = this.box()?.nativeElement;
-            if (input && matchMedia('(pointer: fine)').matches) input.focus();
+            if (input && matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
         });
 
         let timer: ReturnType<typeof setTimeout> | undefined;
         // El globo de invitación sale una vez por sesión del navegador.
         afterNextRender(() => {
+            if (this.embedded()) return;
             try {
                 if (sessionStorage.getItem(TEASER_KEY)) return;
                 sessionStorage.setItem(TEASER_KEY, '1');
